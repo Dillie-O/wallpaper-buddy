@@ -23,6 +23,11 @@ data class WallpaperEntity(
     val sourceKey: String? = null,
     /** SHA-256 of the image bytes; used to block duplicate imports from any source. */
     val contentHash: String? = null,
+    /** Content-aware suggested crop (edge-density heuristic); all four null = not yet computed. */
+    val suggestedCropLeft: Float? = null,
+    val suggestedCropTop: Float? = null,
+    val suggestedCropRight: Float? = null,
+    val suggestedCropBottom: Float? = null,
     val addedAt: Long,
     val lastAppliedAt: Long? = null,
 ) {
@@ -34,4 +39,17 @@ data class WallpaperEntity(
             val b = cropBottom ?: return null
             return NormalizedRect(l, t, r, b)
         }
+
+    val suggestedCrop: NormalizedRect?
+        get() {
+            val l = suggestedCropLeft ?: return null
+            val t = suggestedCropTop ?: return null
+            val r = suggestedCropRight ?: return null
+            val b = suggestedCropBottom ?: return null
+            return NormalizedRect(l, t, r, b)
+        }
+
+    /** Crop rotation and quick-apply should use: a manual crop wins, else the suggestion. */
+    val effectiveCrop: NormalizedRect?
+        get() = savedCrop ?: suggestedCrop
 }

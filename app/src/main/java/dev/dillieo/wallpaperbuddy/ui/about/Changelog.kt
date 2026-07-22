@@ -12,6 +12,29 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "0.3.2",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Crop suggestions favor the main subject instead of drifting toward busy background texture at the edges",
+        ),
+    ),
+    Release(
+        version = "0.3.1",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Fixed \"Suggest\" always centering for wallpapers added before the feature existed",
+            "Crop suggestions now lock onto the subject more reliably over large smooth backgrounds",
+        ),
+    ),
+    Release(
+        version = "0.3.0",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Rotation and quick-apply now pick a smarter crop position instead of always centering",
+            "New \"Suggest\" button in the crop editor to preview and tweak the suggested framing",
+        ),
+    ),
+    Release(
         version = "0.2.3",
         date = "2026-07-22",
         highlights = listOf(

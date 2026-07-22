@@ -6,6 +6,45 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [0.3.2] - 2026-07-22
+
+### Changed
+- Crop suggestions now apply a mild center bias so the framing favors the main
+  subject and isn't dragged toward a large band of busy background texture at an
+  edge (e.g. dense foliage). A subject that genuinely sits at the edge still
+  gets framed there — the bias is a tie-breaker, not a hard margin.
+
+## [0.3.1] - 2026-07-22
+
+### Fixed
+- "Suggest" in the crop editor no longer snaps to dead center for images
+  imported before v0.3.0. Their suggestions were never computed (backfill only
+  ran during rotation), so the button fell back to centering. Suggestions are
+  now computed on demand when you open the editor or tap Suggest, and the
+  library backfills existing images on open so rotation benefits too.
+
+### Changed
+- Crop-suggestion energy metric now squares the edge gradient, so a small,
+  high-contrast subject (a character, sharp linework) outweighs large smooth
+  areas (sky, gradients) — the suggestion tracks the subject more reliably.
+
+## [0.3.0] - 2026-07-22
+
+### Added
+- Content-aware crop suggestion: when a wallpaper has no manual crop, rotation
+  and quick-apply now bias the auto-fit window toward the most visually
+  detailed region (edge-density heuristic) instead of always centering. The
+  crop size is unchanged — only its position shifts.
+- "Suggest" button in the crop editor to preview the suggested framing and
+  fine-tune or save it.
+- Suggestions are computed once and cached (Room v3), backfilled a few images
+  at a time so a large library never stalls a rotation tick. A flat or
+  featureless image falls back to the exact centered crop as before.
+
+### Changed
+- Room database migrated to v3 (cached suggested-crop columns); existing
+  libraries and manual crops are preserved and untouched.
+
 ## [0.2.3] - 2026-07-22
 
 ### Fixed

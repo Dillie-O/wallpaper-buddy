@@ -89,6 +89,20 @@ fun EditorScreen(
     val imageW = entity?.width?.toFloat() ?: 0f
     val imageH = entity?.height?.toFloat() ?: 0f
 
+    // Repositions the live transform to show `crop` without saving it.
+    fun jumpTo(crop: dev.dillieo.wallpaperbuddy.domain.NormalizedRect) {
+        val frame = currentFrame ?: return
+        val (z, ox, oy) = EditorMath.transformForCrop(
+            CropCalculator.ensureValid(crop), imageW, imageH, frame.width, frame.height,
+        )
+        zoom = z; offsetX = ox; offsetY = oy
+    }
+
+    // The suggestion may be computed on demand (async), so jump when it's ready.
+    LaunchedEffect(entity?.id) {
+        viewModel.suggestionReady.collect { jumpTo(it) }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -130,12 +144,13 @@ fun EditorScreen(
                 val frameLeft = (canvasW - frameW) / 2f
                 val frameTop = (canvasH - frameH) / 2f
 
-                // Restore the saved crop (or auto-fit) once per wallpaper, after
-                // the canvas has been measured.
+                // Restore the effective crop (manual, else suggestion, else
+                // auto-fit) once per wallpaper, after the canvas is measured —
+                // matches what rotation and quick-apply would show.
                 LaunchedEffect(entity?.id, canvasW, canvasH) {
                     val e = entity ?: return@LaunchedEffect
                     if (initializedForId == e.id || canvasW <= 0f) return@LaunchedEffect
-                    val crop = e.savedCrop?.let { CropCalculator.ensureValid(it) }
+                    val crop = e.effectiveCrop?.let { CropCalculator.ensureValid(it) }
                         ?: CropCalculator.autoFit(e.width, e.height, screen.width, screen.height)
                     val (z, ox, oy) = EditorMath.transformForCrop(
                         crop, e.width.toFloat(), e.height.toFloat(), frameW, frameH,
@@ -216,19 +231,23 @@ fun EditorScreen(
                 OutlinedButton(
                     onClick = {
                         val e = entity ?: return@OutlinedButton
-                        val frame = currentFrame ?: return@OutlinedButton
-                        val crop = CropCalculator.autoFit(
-                            e.width, e.height,
-                            viewModel.screenSize.width, viewModel.screenSize.height,
+                        jumpTo(
+                            CropCalculator.autoFit(
+                                e.width, e.height,
+                                viewModel.screenSize.width, viewModel.screenSize.height,
+                            )
                         )
-                        val (z, ox, oy) = EditorMath.transformForCrop(
-                            crop, imageW, imageH, frame.width, frame.height,
-                        )
-                        zoom = z; offsetX = ox; offsetY = oy
                         viewModel.clearCrop()
                     },
                     modifier = Modifier.weight(1f),
                 ) { Text("Auto-fit") }
+
+                OutlinedButton(
+                    // Computes the content-aware suggestion on demand if it hasn't
+                    // been cached yet, then jumps to it (see suggestionReady).
+                    onClick = { viewModel.requestSuggestion() },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Suggest") }
 
                 OutlinedButton(
                     onClick = { showPreview = true },

@@ -13,8 +13,8 @@ android {
         applicationId = "dev.dillieo.wallpaperbuddy"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.2.3"
+        versionCode = 8
+        versionName = "0.3.2"
     }
 
     // Fixed shared signing key so every build — any CI run or local machine —

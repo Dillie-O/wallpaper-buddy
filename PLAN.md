@@ -17,8 +17,10 @@ These were chosen as sensible defaults — easy to change before/while we build:
    The rotation schedule also has its own target setting.
 3. **Rotation pool**: An **in-app library** — you import images (via the system
    Photo Picker, no storage permissions) and they're copied into app-private
-   storage. Rotation shuffles the library (or just favorites). This avoids
-   background storage-access problems entirely.
+   storage. Rotation shuffles the library (or just favorites). Additionally,
+   **folder sync**: you can pick a device folder via the Storage Access Framework
+   (persisted URI grant, no broad storage permission); new images found there are
+   imported into the library on demand and before each rotation run.
 4. **Rotation framing**: If you saved a custom crop for an image, rotation uses it;
    otherwise it **auto-fits** (scale + center-crop to fill the screen).
 5. **Min interval**: Android's `WorkManager` enforces a 15-minute minimum for
@@ -58,7 +60,9 @@ app/
      │   ├── db/            Room: WallpaperEntity (id, fileName, favorite,
      │   │                  cropRect?, addedAt, lastAppliedAt), DAO, Database
      │   ├── ImageRepository.kt      import/copy/delete images, thumbnails
-     │   └── SettingsRepository.kt   DataStore: rotation config, last-shuffle state
+     │   ├── FolderSyncRepository.kt SAF folder grant, scan + import new images
+     │   └── SettingsRepository.kt   DataStore: rotation config, sync folder,
+     │                               last-shuffle state
      ├── domain/
      │   ├── CropCalculator.kt       pure math: auto-fit + normalized-rect → pixel rect
      │   └── WallpaperApplier.kt     decode region, scale, WallpaperManager.setBitmap
@@ -92,7 +96,9 @@ app/
    save normalized crop, reset-to-auto-fit.
 5. **Rotation** — settings screen, `RotationWorker`, shuffle-without-repeat logic,
    "Next wallpaper now."
-6. **Polish** — wallpaper preview before applying, empty states, error toasts,
+6. **Folder sync** — SAF folder picker with persisted grant, dedup by name+size,
+   manual "Sync now" plus automatic sync at the start of each rotation run.
+7. **Polish** — wallpaper preview before applying, empty states, error toasts,
    handling of odd aspect ratios (very tall/wide images), app icon.
 
 ## Testing & verification

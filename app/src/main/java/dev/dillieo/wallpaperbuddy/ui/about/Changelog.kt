@@ -1,0 +1,59 @@
+package dev.dillieo.wallpaperbuddy.ui.about
+
+/**
+ * Human-friendly release history shown on the About screen.
+ * Keep in sync with CHANGELOG.md at the repo root when releasing.
+ */
+data class Release(
+    val version: String,
+    val date: String,
+    val highlights: List<String>,
+)
+
+val releases = listOf(
+    Release(
+        version = "0.2.3",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Fixed updates failing with a package conflict when sideloading new builds",
+        ),
+    ),
+    Release(
+        version = "0.2.2",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Start by watching a folder: the welcome screen now offers it next to import",
+        ),
+    ),
+    Release(
+        version = "0.2.1",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Added this About screen with version history",
+        ),
+    ),
+    Release(
+        version = "0.2.0",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Rotation can now go in order, not just shuffle",
+            "Zoom out in the crop editor for letterboxed framing with black bars",
+            "Preview button shows the exact wallpaper before you apply it",
+            "Long-press to bulk select and delete wallpapers",
+            "Duplicate images are detected and skipped on every import",
+            "Folder sync no longer re-imports wallpapers you deleted",
+        ),
+    ),
+    Release(
+        version = "0.1.0",
+        date = "2026-07-22",
+        highlights = listOf(
+            "First release!",
+            "Import wallpapers and organize them with favorites",
+            "One-tap auto-fit apply to home, lock, or both screens",
+            "Pinch-and-drag crop editor sized to your exact screen",
+            "Scheduled wallpaper rotation (15 minutes to daily)",
+            "Watch a folder and auto-import new wallpapers",
+        ),
+    ),
+)

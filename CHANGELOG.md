@@ -1,0 +1,70 @@
+# Changelog
+
+All notable changes to Wallpaper Buddy are documented here. The format is
+based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
+versions follow semantic-versioning spirit (minor = features, patch = fixes
+and small additions). The same history is shown in-app on the About screen
+(`ui/about/Changelog.kt` — update both when releasing).
+
+## [0.2.3] - 2026-07-22
+
+### Fixed
+- "App not installed as package conflicts with an existing package" when
+  updating a sideloaded build: CI previously signed each build with a fresh
+  ephemeral debug key. All builds now sign with a fixed shared keystore, so
+  updates install cleanly. One-time uninstall/reinstall required to move onto
+  the new key.
+
+## [0.2.2] - 2026-07-22
+
+### Added
+- "Watch a folder" button on the first-run empty screen, next to import — for
+  people who already keep a wallpaper folder. Picking a folder starts watching
+  it and imports its images immediately.
+
+## [0.2.1] - 2026-07-22
+
+### Added
+- About screen (ℹ️ in the library top bar) with app version and release history.
+- This changelog file.
+
+## [0.2.0] - 2026-07-22
+
+### Added
+- Rotation **Order** setting: shuffle (no repeats until the pool is exhausted)
+  or sequential in-order cycling by import date.
+- Crop editor can zoom **out** past screen-fill, down to the whole image, with
+  black letterbox bars rendered in the applied wallpaper.
+- **Preview** button in the crop editor: full-screen render of the exact
+  wallpaper result before applying.
+- **Bulk select/delete** in the library: long-press to select, tap to extend,
+  trash icon to delete with confirmation.
+- Import snackbar reports skipped duplicates and failures.
+
+### Fixed
+- Duplicate images can no longer enter the library: all imports are
+  deduplicated by SHA-256 content hash regardless of source (photo picker or
+  folder sync).
+- Folder sync no longer re-imports images you deleted (deletion tombstones);
+  manually re-importing via the picker overrides and clears the tombstone.
+
+### Changed
+- Room database migrated to v2 (content hashes + tombstones); existing
+  libraries are preserved.
+
+## [0.1.0] - 2026-07-22
+
+### Added
+- Initial release: wallpaper library with photo-picker import (images copied
+  to app-private storage), favorites, and thumbnail grid.
+- One-tap auto-fit apply (scale + center-crop) targeting home screen, lock
+  screen, or both.
+- Pinch/drag crop editor with a frame matching the device's real screen
+  resolution; crops stored as resolution-independent normalized rects.
+- Scheduled wallpaper rotation via WorkManager (15 min – 24 h) with
+  shuffle-without-repeat, pool selection (all/favorites), and
+  "Next wallpaper now".
+- Folder sync via Storage Access Framework: watched folder is imported on
+  demand and before each rotation.
+- GitHub Actions CI: unit tests, debug APK artifact, and a rolling
+  `latest-debug` release for direct sideloading.

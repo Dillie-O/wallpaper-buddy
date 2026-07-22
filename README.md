@@ -45,6 +45,20 @@ Unit tests (crop math, rotation shuffle, editor transforms):
 ./gradlew testDebugUnitTest
 ```
 
+## Releases
+
+Two download channels, both signed with the shared keystore so any build
+installs in place over any other:
+
+- **`latest-debug`** — a rolling prerelease refreshed on every branch push;
+  the newest development build, always at the same URL. Good for trying
+  in-progress work.
+- **`vX.Y.Z`** — immutable stable releases, cut automatically when a change
+  merges to `main`, tagged with the app's `versionName`. To cut a new stable
+  build, bump `versionCode`/`versionName` in `app/build.gradle.kts` and merge;
+  a merge that doesn't change the version re-runs cleanly without creating a
+  duplicate release.
+
 ## Tech
 
 Kotlin · Jetpack Compose (Material 3) · Room · DataStore · WorkManager ·

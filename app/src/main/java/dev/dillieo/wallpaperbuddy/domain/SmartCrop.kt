@@ -9,6 +9,19 @@ package dev.dillieo.wallpaperbuddy.domain
  */
 object SmartCrop {
 
+    /**
+     * How strongly the search prefers central window positions. Applied as a
+     * multiplier on each window's energy (1.0 at the center of travel, down to
+     * `1 - CENTER_BIAS_STRENGTH` at either end), so an off-center window must
+     * carry meaningfully more energy to win. This keeps a broad band of
+     * background texture at an edge (e.g. dense foliage) from out-voting a
+     * compact subject nearer the middle, while a strong, isolated concentration
+     * over empty background still wins outright. 0f would reproduce the plain
+     * maximize-energy behavior. Calibrated against the synthetic scenarios in
+     * SmartCropTest.
+     */
+    private const val CENTER_BIAS_STRENGTH = 0.35f
+
     /** A coarse per-pixel "how much visual detail is here" grid, row-major. */
     data class EnergyGrid(val width: Int, val height: Int, val values: FloatArray)
 
@@ -95,11 +108,13 @@ object SmartCrop {
 
     /**
      * Slides a window of [windowPx] across [profile], returning the start
-     * position with the greatest sum. Ties (including an all-zero/uniform
-     * profile) resolve to the centered position — the same spot
-     * [CropCalculator.autoFit] would already pick — by only replacing the
-     * running best on a strictly greater sum, scanned left/top to
-     * right/bottom for determinism.
+     * position with the greatest *centrality-weighted* sum (see
+     * [CENTER_BIAS_STRENGTH]). Ties (including an all-zero/uniform profile)
+     * resolve to the centered position — the same spot [CropCalculator.autoFit]
+     * would already pick — because the center start carries the highest weight
+     * and is seeded as the initial best; other positions replace it only on a
+     * strictly greater weighted score, scanned left/top to right/bottom for
+     * determinism.
      */
     private fun bestWindowStart(profile: FloatArray, windowPx: Int): Int {
         val maxStart = (profile.size - windowPx).coerceAtLeast(0)
@@ -110,14 +125,22 @@ object SmartCrop {
 
         val centerStart = maxStart / 2
         var bestStart = centerStart
-        var bestSum = prefix[centerStart + windowPx] - prefix[centerStart]
+        var bestScore = (prefix[centerStart + windowPx] - prefix[centerStart]) * centrality(centerStart, maxStart)
         for (start in 0..maxStart) {
-            val sum = prefix[start + windowPx] - prefix[start]
-            if (sum > bestSum) {
-                bestSum = sum
+            val energy = prefix[start + windowPx] - prefix[start]
+            val score = energy * centrality(start, maxStart)
+            if (score > bestScore) {
+                bestScore = score
                 bestStart = start
             }
         }
         return bestStart
+    }
+
+    /** 1.0 at the center of the travel range, `1 - CENTER_BIAS_STRENGTH` at the ends. */
+    private fun centrality(start: Int, maxStart: Int): Float {
+        if (maxStart == 0) return 1f
+        val offFromCenter = Math.abs(2 * start - maxStart).toFloat() / maxStart
+        return 1f - CENTER_BIAS_STRENGTH * offFromCenter
     }
 }

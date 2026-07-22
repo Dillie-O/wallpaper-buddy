@@ -6,6 +6,14 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [0.3.2] - 2026-07-22
+
+### Changed
+- Crop suggestions now apply a mild center bias so the framing favors the main
+  subject and isn't dragged toward a large band of busy background texture at an
+  edge (e.g. dense foliage). A subject that genuinely sits at the edge still
+  gets framed there — the bias is a tie-breaker, not a hard margin.
+
 ## [0.3.1] - 2026-07-22
 
 ### Fixed

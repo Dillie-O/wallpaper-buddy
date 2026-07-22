@@ -73,6 +73,48 @@ class SmartCropTest {
     }
 
     @Test
+    fun `broad edge texture is out-weighed by a nearer compact subject`() {
+        // The Totoro case: a wide band of background texture (dense foliage) on
+        // the right whose TOTAL energy (30 cols x 55 = 1650) exceeds a compact,
+        // strongly-outlined subject center-left (15 cols x 100 = 1500). Without
+        // the center bias the window slides onto the texture; with it, the
+        // nearer subject wins and the crop frames the subject, not the edge.
+        val width = 100
+        val height = 10
+        val values = FloatArray(width * height)
+        for (y in 0 until height) {
+            for (x in 20 until 35) values[y * width + x] = 10f   // subject cluster
+            for (x in 70 until 100) values[y * width + x] = 5.5f // texture band
+        }
+        val result = SmartCrop.suggestCrop(
+            SmartCrop.EnergyGrid(width, height, values), wideImageW, wideImageH, frameW, frameH,
+        )
+        val baseline = CropCalculator.autoFit(wideImageW, wideImageH, frameW, frameH)
+        // Framed on the subject (left of centre), not dragged to the right band.
+        assertTrue("expected crop on the subject, got left=${result.left}", result.left < baseline.left)
+        assertTrue(result.left > 0.10f && result.left < 0.30f)
+        assertTrue((result.left + result.width / 2f) < 0.5f)
+        assertEquals(baseline.width, result.width, delta)
+    }
+
+    @Test
+    fun `a strongly concentrated edge subject still wins despite the center bias`() {
+        // The Nausicaä case: subject pinned to the far right over empty
+        // background. The center bias is a tie-breaker, not a hard margin, so a
+        // decisive concentration still pulls the crop to the edge.
+        val width = 100
+        val height = 10
+        val values = FloatArray(width * height)
+        for (y in 0 until height) for (x in 85 until 100) values[y * width + x] = 20f
+        val result = SmartCrop.suggestCrop(
+            SmartCrop.EnergyGrid(width, height, values), wideImageW, wideImageH, frameW, frameH,
+        )
+        val baseline = CropCalculator.autoFit(wideImageW, wideImageH, frameW, frameH)
+        assertTrue("expected hard-right crop, got left=${result.left}", result.left > 0.5f)
+        assertTrue(result.left > baseline.left)
+    }
+
+    @Test
     fun `energy concentrated at top shifts crop up on vertical-slack image`() {
         val height = 90
         val values = FloatArray(10 * height)

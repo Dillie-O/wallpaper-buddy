@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.AlertDialog
@@ -64,6 +65,7 @@ import dev.dillieo.wallpaperbuddy.ui.common.ApplyTargetDialog
 fun LibraryScreen(
     onOpenEditor: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
     viewModel: LibraryViewModel = viewModel(),
 ) {
     val wallpapers by viewModel.wallpapers.collectAsState()
@@ -106,6 +108,9 @@ fun LibraryScreen(
                 TopAppBar(
                     title = { Text("Wallpaper Buddy") },
                     actions = {
+                        IconButton(onClick = onOpenAbout) {
+                            Icon(Icons.Default.Info, contentDescription = "About")
+                        }
                         IconButton(onClick = onOpenSettings) {
                             Icon(Icons.Default.Settings, contentDescription = "Rotation settings")
                         }

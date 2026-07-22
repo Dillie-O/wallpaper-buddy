@@ -6,6 +6,15 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [0.2.3] - 2026-07-22
+
+### Fixed
+- "App not installed as package conflicts with an existing package" when
+  updating a sideloaded build: CI previously signed each build with a fresh
+  ephemeral debug key. All builds now sign with a fixed shared keystore, so
+  updates install cleanly. One-time uninstall/reinstall required to move onto
+  the new key.
+
 ## [0.2.2] - 2026-07-22
 
 ### Added

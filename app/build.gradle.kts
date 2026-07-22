@@ -13,14 +13,32 @@ android {
         applicationId = "dev.dillieo.wallpaperbuddy"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.2.3"
+    }
+
+    // Fixed shared signing key so every build — any CI run or local machine —
+    // produces installable updates over previous installs. CI runners otherwise
+    // regenerate a random debug key per run, which Android rejects as a
+    // package conflict on update. Personal-project tradeoff: the keystore is
+    // committed to this private repo; rotate it before any store distribution.
+    signingConfigs {
+        create("shared") {
+            storeFile = file("wallpaper-buddy.keystore")
+            storePassword = "wallpaper-buddy"
+            keyAlias = "wallpaperbuddy"
+            keyPassword = "wallpaper-buddy"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("shared")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("shared")
         }
     }
     compileOptions {

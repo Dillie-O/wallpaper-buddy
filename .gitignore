@@ -10,3 +10,5 @@ captures/
 *.apk
 *.aab
 *.keystore
+# Shared signing key is intentionally committed (see app/build.gradle.kts)
+!app/wallpaper-buddy.keystore

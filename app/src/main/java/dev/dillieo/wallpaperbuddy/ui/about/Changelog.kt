@@ -12,6 +12,13 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "0.2.3",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Fixed updates failing with a package conflict when sideloading new builds",
+        ),
+    ),
+    Release(
         version = "0.2.2",
         date = "2026-07-22",
         highlights = listOf(

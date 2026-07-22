@@ -20,6 +20,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val container = (application as WallpaperBuddyApp).container
     private val images = container.imageRepository
     private val applier = container.wallpaperApplier
+    private val folderSync = container.folderSyncRepository
 
     val wallpapers: StateFlow<List<WallpaperEntity>> = images.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -46,6 +47,21 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 if (parts.isEmpty()) "Couldn't import those images"
                 else parts.joinToString(", ")
             )
+        }
+    }
+
+    /** Start watching a folder and pull its images in right away. */
+    fun watchFolder(uri: Uri?) {
+        if (uri == null) return
+        viewModelScope.launch {
+            folderSync.setFolder(uri)
+            when (val imported = folderSync.syncNow()) {
+                null -> _messages.emit("Couldn't read that folder")
+                0 -> _messages.emit("Watching folder — no images in it yet")
+                else -> _messages.emit(
+                    "Watching folder — imported $imported image${if (imported == 1) "" else "s"}"
+                )
+            }
         }
     }
 

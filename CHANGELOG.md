@@ -6,6 +6,13 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [0.2.2] - 2026-07-22
+
+### Added
+- "Watch a folder" button on the first-run empty screen, next to import — for
+  people who already keep a wallpaper folder. Picking a folder starts watching
+  it and imports its images immediately.
+
 ## [0.2.1] - 2026-07-22
 
 ### Added

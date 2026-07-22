@@ -3,7 +3,9 @@ package dev.dillieo.wallpaperbuddy.ui.library
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -45,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +70,13 @@ fun LibraryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var applyCandidate by remember { mutableStateOf<WallpaperEntity?>(null) }
     var deleteCandidate by remember { mutableStateOf<WallpaperEntity?>(null) }
+    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
+    var confirmBulkDelete by remember { mutableStateOf(false) }
+    val selectionMode = selectedIds.isNotEmpty()
+
+    fun toggleSelection(id: Long) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
 
     val pickImages = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
@@ -76,14 +88,30 @@ fun LibraryScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Wallpaper Buddy") },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Rotation settings")
-                    }
-                },
-            )
+            if (selectionMode) {
+                TopAppBar(
+                    title = { Text("${selectedIds.size} selected") },
+                    navigationIcon = {
+                        IconButton(onClick = { selectedIds = emptySet() }) {
+                            Icon(Icons.Default.Close, contentDescription = "Cancel selection")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { confirmBulkDelete = true }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete selected")
+                        }
+                    },
+                )
+            } else {
+                TopAppBar(
+                    title = { Text("Wallpaper Buddy") },
+                    actions = {
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Default.Settings, contentDescription = "Rotation settings")
+                        }
+                    },
+                )
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -125,7 +153,12 @@ fun LibraryScreen(
                     WallpaperCard(
                         wallpaper = wallpaper,
                         viewModel = viewModel,
-                        onClick = { onOpenEditor(wallpaper.id) },
+                        selected = wallpaper.id in selectedIds,
+                        onClick = {
+                            if (selectionMode) toggleSelection(wallpaper.id)
+                            else onOpenEditor(wallpaper.id)
+                        },
+                        onLongClick = { toggleSelection(wallpaper.id) },
                         onApply = { applyCandidate = wallpaper },
                         onDelete = { deleteCandidate = wallpaper },
                     )
@@ -141,6 +174,24 @@ fun LibraryScreen(
             onTargetChosen = { target ->
                 viewModel.apply(candidate, target)
                 applyCandidate = null
+            },
+        )
+    }
+
+    if (confirmBulkDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmBulkDelete = false },
+            title = { Text("Delete ${selectedIds.size} wallpaper${if (selectedIds.size == 1) "" else "s"}?") },
+            text = { Text("The selected images will be removed from your library.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteAll(selectedIds)
+                    selectedIds = emptySet()
+                    confirmBulkDelete = false
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmBulkDelete = false }) { Text("Cancel") }
             },
         )
     }
@@ -163,25 +214,47 @@ fun LibraryScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WallpaperCard(
     wallpaper: WallpaperEntity,
     viewModel: LibraryViewModel,
+    selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onApply: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column {
-            AsyncImage(
-                model = viewModel.fileFor(wallpaper),
-                contentDescription = wallpaper.displayName,
-                contentScale = ContentScale.Crop,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f)
-                    .clickable(onClick = onClick),
-            )
+                    .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            ) {
+                AsyncImage(
+                    model = viewModel.fileFor(wallpaper),
+                    contentDescription = wallpaper.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    )
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = "Selected",
+                        tint = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp),
+                    )
+                }
+            }
             Text(
                 text = wallpaper.displayName,
                 style = MaterialTheme.typography.bodySmall,

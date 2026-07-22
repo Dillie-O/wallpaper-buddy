@@ -4,8 +4,14 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [WallpaperEntity::class], version = 1, exportSchema = false)
+@Database(
+    entities = [WallpaperEntity::class, DeletedImport::class],
+    version = 2,
+    exportSchema = false,
+)
 abstract class WallpaperDatabase : RoomDatabase() {
     abstract fun wallpaperDao(): WallpaperDao
 
@@ -13,13 +19,24 @@ abstract class WallpaperDatabase : RoomDatabase() {
         @Volatile
         private var instance: WallpaperDatabase? = null
 
+        /** v2: content-hash dedup column + deletion tombstones for folder sync. */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `wallpapers` ADD COLUMN `contentHash` TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `deleted_imports` " +
+                        "(`contentHash` TEXT NOT NULL, PRIMARY KEY(`contentHash`))"
+                )
+            }
+        }
+
         fun get(context: Context): WallpaperDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     WallpaperDatabase::class.java,
                     "wallpaper-buddy.db",
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
     }
 }

@@ -7,7 +7,9 @@ import kotlin.math.roundToInt
 /**
  * A crop region expressed as fractions of the source image dimensions,
  * so it is independent of image resolution and device screen size.
- * All values are in [0, 1] with left < right and top < bottom.
+ * left < right and top < bottom. Values are usually within [0, 1], but may
+ * extend outside when the user zooms out past the image edge — the area
+ * beyond the image renders as black letterbox bars.
  */
 data class NormalizedRect(
     val left: Float,
@@ -77,18 +79,56 @@ object CropCalculator {
     }
 
     /**
-     * Sanitize a crop loaded from persistence: clamp into [0,1] and fall back to
-     * full image if degenerate.
+     * Sanitize a crop loaded from persistence: fix ordering, reject absurd
+     * values, and fall back to the full image if degenerate. Unlike a [0,1]
+     * clamp, this preserves regions extending past the image edge (letterbox).
      */
-    fun sanitize(crop: NormalizedRect): NormalizedRect {
-        val left = min(crop.left, crop.right).coerceIn(0f, 1f)
-        val right = max(crop.left, crop.right).coerceIn(0f, 1f)
-        val top = min(crop.top, crop.bottom).coerceIn(0f, 1f)
-        val bottom = max(crop.top, crop.bottom).coerceIn(0f, 1f)
+    fun ensureValid(crop: NormalizedRect): NormalizedRect {
+        val left = min(crop.left, crop.right).coerceIn(-3f, 4f)
+        val right = max(crop.left, crop.right).coerceIn(-3f, 4f)
+        val top = min(crop.top, crop.bottom).coerceIn(-3f, 4f)
+        val bottom = max(crop.top, crop.bottom).coerceIn(-3f, 4f)
         return if (right - left < 0.01f || bottom - top < 0.01f) {
             NormalizedRect(0f, 0f, 1f, 1f)
         } else {
             NormalizedRect(left, top, right, bottom)
         }
+    }
+
+    /**
+     * How the image lands inside the output when [crop] is rendered: the
+     * portion of the image that is visible (normalized, clamped to the image)
+     * and where it sits in the output, as fractions of output size. When the
+     * crop reaches past the image edge the destination shrinks inward,
+     * leaving letterbox bars.
+     */
+    data class Placement(
+        val srcLeft: Float,
+        val srcTop: Float,
+        val srcRight: Float,
+        val srcBottom: Float,
+        val dstLeftFrac: Float,
+        val dstTopFrac: Float,
+        val dstRightFrac: Float,
+        val dstBottomFrac: Float,
+    )
+
+    /** Returns null when the crop doesn't overlap the image at all. */
+    fun placement(crop: NormalizedRect): Placement? {
+        val srcLeft = max(0f, crop.left)
+        val srcTop = max(0f, crop.top)
+        val srcRight = min(1f, crop.right)
+        val srcBottom = min(1f, crop.bottom)
+        if (srcRight - srcLeft <= 0f || srcBottom - srcTop <= 0f) return null
+        return Placement(
+            srcLeft = srcLeft,
+            srcTop = srcTop,
+            srcRight = srcRight,
+            srcBottom = srcBottom,
+            dstLeftFrac = (srcLeft - crop.left) / crop.width,
+            dstTopFrac = (srcTop - crop.top) / crop.height,
+            dstRightFrac = (srcRight - crop.left) / crop.width,
+            dstBottomFrac = (srcBottom - crop.top) / crop.height,
+        )
     }
 }

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.dillieo.wallpaperbuddy.WallpaperBuddyApp
+import dev.dillieo.wallpaperbuddy.data.RotationOrder
 import dev.dillieo.wallpaperbuddy.data.RotationPool
 import dev.dillieo.wallpaperbuddy.data.RotationSettings
 import dev.dillieo.wallpaperbuddy.data.WallpaperTarget
@@ -63,6 +64,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setPool(pool: RotationPool) {
         viewModelScope.launch { settings.setRotationPool(pool) }
+    }
+
+    fun setOrder(order: RotationOrder) {
+        viewModelScope.launch { settings.setRotationOrder(order) }
     }
 
     fun rotateNow() {

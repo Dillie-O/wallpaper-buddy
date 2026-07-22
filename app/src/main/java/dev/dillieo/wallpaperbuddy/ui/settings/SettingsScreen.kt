@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.dillieo.wallpaperbuddy.data.RotationOrder
 import dev.dillieo.wallpaperbuddy.data.RotationPool
 import dev.dillieo.wallpaperbuddy.data.WallpaperTarget
 
@@ -144,6 +145,20 @@ fun SettingsScreen(
                     selected = settings.pool == RotationPool.FAVORITES,
                     onClick = { viewModel.setPool(RotationPool.FAVORITES) },
                     label = { Text("Favorites only") },
+                )
+            }
+
+            Text("Order", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = settings.order == RotationOrder.SHUFFLE,
+                    onClick = { viewModel.setOrder(RotationOrder.SHUFFLE) },
+                    label = { Text("Shuffle") },
+                )
+                FilterChip(
+                    selected = settings.order == RotationOrder.SEQUENTIAL,
+                    onClick = { viewModel.setOrder(RotationOrder.SEQUENTIAL) },
+                    label = { Text("In order") },
                 )
             }
 

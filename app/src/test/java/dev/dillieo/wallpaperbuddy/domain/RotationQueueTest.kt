@@ -74,6 +74,25 @@ class RotationQueueTest {
     }
 
     @Test
+    fun `nextInOrder walks the pool sequentially and wraps`() {
+        val pool = listOf(10L, 20L, 30L)
+        assertEquals(10L, RotationQueue.nextInOrder(pool, lastAppliedId = null))
+        assertEquals(20L, RotationQueue.nextInOrder(pool, lastAppliedId = 10L))
+        assertEquals(30L, RotationQueue.nextInOrder(pool, lastAppliedId = 20L))
+        assertEquals(10L, RotationQueue.nextInOrder(pool, lastAppliedId = 30L))
+    }
+
+    @Test
+    fun `nextInOrder restarts when last id left the pool`() {
+        assertEquals(10L, RotationQueue.nextInOrder(listOf(10L, 20L), lastAppliedId = 99L))
+    }
+
+    @Test
+    fun `nextInOrder on empty pool yields null`() {
+        assertNull(RotationQueue.nextInOrder(emptyList(), lastAppliedId = 1L))
+    }
+
+    @Test
     fun `full cycle shows every wallpaper exactly once`() {
         val pool = (1L..10L).toList()
         val random = Random(7)

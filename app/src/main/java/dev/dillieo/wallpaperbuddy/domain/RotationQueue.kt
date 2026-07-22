@@ -47,4 +47,15 @@ object RotationQueue {
         }
         return Pick(working.first(), working.drop(1))
     }
+
+    /**
+     * Sequential ("in order") rotation: the wallpaper after [lastAppliedId] in
+     * [orderedPoolIds], wrapping at the end. Starts from the beginning when
+     * there is no last id or it left the pool.
+     */
+    fun nextInOrder(orderedPoolIds: List<Long>, lastAppliedId: Long?): Long? {
+        if (orderedPoolIds.isEmpty()) return null
+        val lastIndex = lastAppliedId?.let { orderedPoolIds.indexOf(it) } ?: -1
+        return orderedPoolIds[(lastIndex + 1) % orderedPoolIds.size]
+    }
 }

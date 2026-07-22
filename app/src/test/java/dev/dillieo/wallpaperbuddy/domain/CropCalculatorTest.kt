@@ -78,17 +78,52 @@ class CropCalculatorTest {
     }
 
     @Test
-    fun `sanitize repairs inverted and out-of-range rects`() {
-        val fixed = CropCalculator.sanitize(NormalizedRect(0.9f, 1.2f, 0.1f, -0.3f))
+    fun `ensureValid repairs inverted rects`() {
+        val fixed = CropCalculator.ensureValid(NormalizedRect(0.9f, 1.2f, 0.1f, -0.3f))
         assertEquals(0.1f, fixed.left, delta)
         assertEquals(0.9f, fixed.right, delta)
-        assertEquals(0f, fixed.top, delta)
-        assertEquals(1f, fixed.bottom, delta)
+        assertEquals(-0.3f, fixed.top, delta)
+        assertEquals(1.2f, fixed.bottom, delta)
     }
 
     @Test
-    fun `sanitize falls back to full image for degenerate rects`() {
-        val fixed = CropCalculator.sanitize(NormalizedRect(0.5f, 0.5f, 0.5f, 0.5f))
+    fun `ensureValid preserves letterbox crops extending past the image`() {
+        val crop = NormalizedRect(-0.25f, 0f, 1.25f, 1f)
+        assertEquals(crop, CropCalculator.ensureValid(crop))
+    }
+
+    @Test
+    fun `ensureValid falls back to full image for degenerate rects`() {
+        val fixed = CropCalculator.ensureValid(NormalizedRect(0.5f, 0.5f, 0.5f, 0.5f))
         assertEquals(NormalizedRect(0f, 0f, 1f, 1f), fixed)
+    }
+
+    @Test
+    fun `placement of an in-bounds crop fills the whole output`() {
+        val placement = CropCalculator.placement(NormalizedRect(0.2f, 0.1f, 0.8f, 0.9f))!!
+        assertEquals(0.2f, placement.srcLeft, delta)
+        assertEquals(0.8f, placement.srcRight, delta)
+        assertEquals(0f, placement.dstLeftFrac, delta)
+        assertEquals(0f, placement.dstTopFrac, delta)
+        assertEquals(1f, placement.dstRightFrac, delta)
+        assertEquals(1f, placement.dstBottomFrac, delta)
+    }
+
+    @Test
+    fun `placement of a zoomed-out crop letterboxes symmetrically`() {
+        // Crop 50% wider than the image, centered: image occupies the middle
+        // two-thirds of the output with equal bars either side.
+        val placement = CropCalculator.placement(NormalizedRect(-0.25f, 0f, 1.25f, 1f))!!
+        assertEquals(0f, placement.srcLeft, delta)
+        assertEquals(1f, placement.srcRight, delta)
+        assertEquals(1f / 6f, placement.dstLeftFrac, delta)
+        assertEquals(5f / 6f, placement.dstRightFrac, delta)
+        assertEquals(0f, placement.dstTopFrac, delta)
+        assertEquals(1f, placement.dstBottomFrac, delta)
+    }
+
+    @Test
+    fun `placement is null when crop misses the image entirely`() {
+        assertEquals(null, CropCalculator.placement(NormalizedRect(1.5f, 0f, 2.5f, 1f)))
     }
 }

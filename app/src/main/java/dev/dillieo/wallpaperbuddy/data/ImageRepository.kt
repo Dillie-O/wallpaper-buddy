@@ -3,18 +3,35 @@ package dev.dillieo.wallpaperbuddy.data
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
+import dev.dillieo.wallpaperbuddy.data.db.DeletedImport
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperDao
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.security.MessageDigest
 import java.util.UUID
+
+enum class ImportOutcome {
+    IMPORTED,
+
+    /** Identical content is already in the library. */
+    DUPLICATE,
+
+    /** The user deleted this content before; folder sync must not resurrect it. */
+    TOMBSTONED,
+
+    FAILED,
+}
+
+data class ImportSummary(val imported: Int, val duplicates: Int, val failed: Int)
 
 /**
  * Owns the app-private wallpaper files and their Room metadata.
  * Imported images are copied into filesDir/wallpapers so background rotation
- * never depends on external storage permissions.
+ * never depends on external storage permissions. Duplicate content (by
+ * SHA-256) is never imported twice, regardless of source.
  */
 class ImageRepository(
     private val context: Context,
@@ -35,58 +52,88 @@ class ImageRepository(
 
     /**
      * Copy the given content URIs into app storage and register them.
-     * Returns the number of successfully imported images.
+     * Duplicates already in the library are skipped; manually importing
+     * something previously deleted is honored (its tombstone is cleared).
      */
-    suspend fun importUris(uris: List<Uri>): Int = withContext(Dispatchers.IO) {
+    suspend fun importUris(uris: List<Uri>): ImportSummary = withContext(Dispatchers.IO) {
+        ensureContentHashes()
         var imported = 0
+        var duplicates = 0
+        var failed = 0
         for (uri in uris) {
-            try {
-                val displayName = queryDisplayName(uri) ?: "wallpaper"
-                if (importStream(uri, displayName, sourceKey = null) != null) imported++
-            } catch (_: Exception) {
-                // Skip unreadable entries; keep importing the rest.
+            val displayName = runCatching { queryDisplayName(uri) }.getOrNull() ?: "wallpaper"
+            when (importStream(uri, displayName, sourceKey = null, respectTombstones = false)) {
+                ImportOutcome.IMPORTED -> imported++
+                ImportOutcome.DUPLICATE, ImportOutcome.TOMBSTONED -> duplicates++
+                ImportOutcome.FAILED -> failed++
             }
         }
-        imported
+        ImportSummary(imported, duplicates, failed)
     }
 
     /**
-     * Copy a single content URI into app storage. Returns the new row id, or
-     * null if the content could not be decoded as an image.
+     * Copy a single content URI into app storage with content-hash dedup.
+     *
+     * @param respectTombstones true for automated imports (folder sync), which
+     *   must not re-add content the user deleted; false for explicit manual
+     *   imports, which clear any tombstone instead.
      */
-    suspend fun importStream(uri: Uri, displayName: String, sourceKey: String?): Long? =
-        withContext(Dispatchers.IO) {
-            val file = File(wallpaperDir, "${UUID.randomUUID()}.img")
-            try {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    file.outputStream().use { output -> input.copyTo(output) }
-                } ?: return@withContext null
+    suspend fun importStream(
+        uri: Uri,
+        displayName: String,
+        sourceKey: String?,
+        respectTombstones: Boolean,
+    ): ImportOutcome = withContext(Dispatchers.IO) {
+        val file = File(wallpaperDir, "${UUID.randomUUID()}.img")
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            } ?: return@withContext ImportOutcome.FAILED
 
-                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(file.absolutePath, opts)
-                if (opts.outWidth <= 0 || opts.outHeight <= 0) {
-                    file.delete()
-                    return@withContext null
-                }
-
-                dao.insert(
-                    WallpaperEntity(
-                        fileName = file.name,
-                        displayName = displayName,
-                        width = opts.outWidth,
-                        height = opts.outHeight,
-                        sourceKey = sourceKey,
-                        addedAt = System.currentTimeMillis(),
-                    )
-                )
-            } catch (e: Exception) {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+            if (opts.outWidth <= 0 || opts.outHeight <= 0) {
                 file.delete()
-                null
+                return@withContext ImportOutcome.FAILED
             }
+
+            val hash = sha256(file)
+            if (hash in dao.getContentHashes()) {
+                file.delete()
+                return@withContext ImportOutcome.DUPLICATE
+            }
+            if (hash in dao.getTombstones()) {
+                if (respectTombstones) {
+                    file.delete()
+                    return@withContext ImportOutcome.TOMBSTONED
+                }
+                dao.removeTombstone(hash)
+            }
+
+            dao.insert(
+                WallpaperEntity(
+                    fileName = file.name,
+                    displayName = displayName,
+                    width = opts.outWidth,
+                    height = opts.outHeight,
+                    sourceKey = sourceKey,
+                    contentHash = hash,
+                    addedAt = System.currentTimeMillis(),
+                )
+            )
+            ImportOutcome.IMPORTED
+        } catch (e: Exception) {
+            file.delete()
+            ImportOutcome.FAILED
         }
+    }
 
     suspend fun delete(entity: WallpaperEntity) = withContext(Dispatchers.IO) {
-        fileFor(entity).delete()
+        val file = fileFor(entity)
+        val hash = entity.contentHash
+            ?: file.takeIf { it.exists() }?.let { runCatching { sha256(it) }.getOrNull() }
+        hash?.let { dao.addTombstone(DeletedImport(it)) }
+        file.delete()
         dao.delete(entity)
     }
 
@@ -100,6 +147,29 @@ class ImageRepository(
     suspend fun markApplied(id: Long) = dao.setLastApplied(id, System.currentTimeMillis())
 
     suspend fun getSourceKeys(): Set<String> = dao.getSourceKeys().toSet()
+
+    /** Backfill hashes for rows imported before the dedup feature existed. */
+    suspend fun ensureContentHashes() = withContext(Dispatchers.IO) {
+        for (entity in dao.getMissingContentHashes()) {
+            val file = fileFor(entity)
+            if (file.exists()) {
+                runCatching { dao.setContentHash(entity.id, sha256(file)) }
+            }
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     private fun queryDisplayName(uri: Uri): String? =
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->

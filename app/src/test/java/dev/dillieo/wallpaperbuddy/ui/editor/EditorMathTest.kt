@@ -74,6 +74,40 @@ class EditorMathTest {
     }
 
     @Test
+    fun `minZoom lets a wide image fit entirely in a portrait frame`() {
+        // cover = 670/1080, contain = 400/1920 → minZoom = contain/cover.
+        val expected = (400f / 1920f) / (670f / 1080f)
+        assertEquals(expected, EditorMath.minZoom(imageW, imageH, frameW, frameH), delta)
+        // An image matching the frame aspect has nothing to zoom out to.
+        assertEquals(1f, EditorMath.minZoom(400f, 670f, frameW, frameH), delta)
+    }
+
+    @Test
+    fun `at minZoom the whole image is visible with letterbox bars`() {
+        val minZoom = EditorMath.minZoom(imageW, imageH, frameW, frameH)
+        val crop = EditorMath.cropForTransform(imageW, imageH, frameW, frameH, minZoom, 0f, 0f)
+        // Full width shown exactly (contain is width-limited for this image)…
+        assertEquals(0f, crop.left, delta)
+        assertEquals(1f, crop.right, delta)
+        // …with symmetric bars above and below.
+        assertTrue(crop.top < 0f)
+        assertTrue(crop.bottom > 1f)
+        assertEquals(1f, crop.top + crop.bottom, delta)
+    }
+
+    @Test
+    fun `zoomed-out crop round-trips through transformForCrop`() {
+        val zoom = 0.5f.coerceAtLeast(EditorMath.minZoom(imageW, imageH, frameW, frameH))
+        val original = EditorMath.cropForTransform(imageW, imageH, frameW, frameH, zoom, 0f, 0f)
+        val (z, ox, oy) = EditorMath.transformForCrop(original, imageW, imageH, frameW, frameH)
+        val restored = EditorMath.cropForTransform(imageW, imageH, frameW, frameH, z, ox, oy)
+        assertEquals(original.left, restored.left, delta)
+        assertEquals(original.top, restored.top, delta)
+        assertEquals(original.right, restored.right, delta)
+        assertEquals(original.bottom, restored.bottom, delta)
+    }
+
+    @Test
     fun `transformForCrop restores a saved off-center crop`() {
         val saved = NormalizedRect(0.6f, 0f, 0.6f + 0.31056f, 1f) // right-side slice
         val (zoom, ox, oy) = EditorMath.transformForCrop(saved, imageW, imageH, frameW, frameH)

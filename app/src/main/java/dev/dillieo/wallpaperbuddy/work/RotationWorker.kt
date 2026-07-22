@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dev.dillieo.wallpaperbuddy.WallpaperBuddyApp
+import dev.dillieo.wallpaperbuddy.data.RotationOrder
 import dev.dillieo.wallpaperbuddy.data.RotationPool
 import dev.dillieo.wallpaperbuddy.domain.RotationQueue
 
@@ -33,12 +34,22 @@ class RotationWorker(
         }
         if (pool.isEmpty()) return Result.success()
 
-        val pick = RotationQueue.next(
-            queue = RotationQueue.decode(settings.getShuffleQueue()),
-            poolIds = pool.map { it.id },
-            lastAppliedId = settings.getLastAppliedId(),
-        )
-        val id = pick.id ?: return Result.success()
+        var remainingQueue: List<Long>? = null
+        val id = when (config.order) {
+            RotationOrder.SHUFFLE -> {
+                val pick = RotationQueue.next(
+                    queue = RotationQueue.decode(settings.getShuffleQueue()),
+                    poolIds = pool.map { it.id },
+                    lastAppliedId = settings.getLastAppliedId(),
+                )
+                remainingQueue = pick.remainingQueue
+                pick.id
+            }
+            RotationOrder.SEQUENTIAL -> RotationQueue.nextInOrder(
+                orderedPoolIds = pool.sortedBy { it.addedAt }.map { it.id },
+                lastAppliedId = settings.getLastAppliedId(),
+            )
+        } ?: return Result.success()
         val entity = pool.first { it.id == id }
 
         val applied = container.wallpaperApplier.apply(
@@ -47,7 +58,7 @@ class RotationWorker(
             target = config.target,
         )
         if (applied) {
-            settings.setShuffleQueue(RotationQueue.encode(pick.remainingQueue))
+            remainingQueue?.let { settings.setShuffleQueue(RotationQueue.encode(it)) }
             settings.setLastAppliedId(id)
             images.markApplied(id)
             return Result.success()

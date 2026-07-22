@@ -2,8 +2,10 @@ package dev.dillieo.wallpaperbuddy.ui.editor
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +47,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.dillieo.wallpaperbuddy.domain.CropCalculator
 import dev.dillieo.wallpaperbuddy.ui.common.ApplyTargetDialog
@@ -68,6 +72,7 @@ fun EditorScreen(
     val bitmap by viewModel.displayBitmap.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showApplyDialog by remember { mutableStateOf(false) }
+    var showPreview by remember { mutableStateOf(false) }
 
     // Transform state, in canvas pixels (see EditorMath for the model).
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -130,7 +135,7 @@ fun EditorScreen(
                 LaunchedEffect(entity?.id, canvasW, canvasH) {
                     val e = entity ?: return@LaunchedEffect
                     if (initializedForId == e.id || canvasW <= 0f) return@LaunchedEffect
-                    val crop = e.savedCrop?.let { CropCalculator.sanitize(it) }
+                    val crop = e.savedCrop?.let { CropCalculator.ensureValid(it) }
                         ?: CropCalculator.autoFit(e.width, e.height, screen.width, screen.height)
                     val (z, ox, oy) = EditorMath.transformForCrop(
                         crop, e.width.toFloat(), e.height.toFloat(), frameW, frameH,
@@ -150,8 +155,9 @@ fun EditorScreen(
                             .fillMaxSize()
                             .pointerInput(entity.id, frameW, frameH) {
                                 detectTransformGestures { _, pan, gestureZoom, _ ->
+                                    val minZoom = EditorMath.minZoom(imageW, imageH, frameW, frameH)
                                     zoom = (zoom * gestureZoom)
-                                        .coerceIn(EditorMath.MIN_ZOOM, EditorMath.MAX_ZOOM)
+                                        .coerceIn(minZoom, EditorMath.MAX_ZOOM)
                                     val (cx, cy) = EditorMath.clampOffsets(
                                         imageW, imageH, frameW, frameH, zoom,
                                         offsetX + pan.x, offsetY + pan.y,
@@ -195,7 +201,8 @@ fun EditorScreen(
             }
 
             Text(
-                "Pinch to zoom, drag to position. The frame is your screen (${viewModel.screenSize.width}×${viewModel.screenSize.height}).",
+                "Pinch to zoom (out past the edge for black bars), drag to position. " +
+                    "The frame is your screen (${viewModel.screenSize.width}×${viewModel.screenSize.height}).",
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
@@ -224,6 +231,11 @@ fun EditorScreen(
                 ) { Text("Auto-fit") }
 
                 OutlinedButton(
+                    onClick = { showPreview = true },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Preview") }
+
+                OutlinedButton(
                     onClick = {
                         val frame = currentFrame ?: return@OutlinedButton
                         if (entity != null) {
@@ -236,13 +248,26 @@ fun EditorScreen(
                         }
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text("Save crop") }
+                ) { Text("Save") }
 
                 Button(
                     onClick = { showApplyDialog = true },
                     modifier = Modifier.weight(1f),
                 ) { Text("Apply…") }
             }
+        }
+    }
+
+    if (showPreview && entity != null && bitmap != null) {
+        currentFrame?.let { frame ->
+            CropPreviewDialog(
+                bitmap = bitmap!!,
+                crop = EditorMath.cropForTransform(
+                    imageW, imageH, frame.width, frame.height,
+                    zoom, offsetX, offsetY,
+                ),
+                onDismiss = { showPreview = false },
+            )
         }
     }
 
@@ -267,3 +292,54 @@ fun EditorScreen(
 }
 
 private data class FrameGeometry(val width: Float, val height: Float)
+
+/**
+ * Full-screen preview of exactly what the wallpaper will look like with the
+ * current crop — the fastest way to sanity-check an off-center framing
+ * without applying it. Tap anywhere to close.
+ */
+@Composable
+private fun CropPreviewDialog(
+    bitmap: androidx.compose.ui.graphics.ImageBitmap,
+    crop: dev.dillieo.wallpaperbuddy.domain.NormalizedRect,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable(onClick = onDismiss),
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                // The crop maps to the whole screen; place the full image
+                // accordingly (parts beyond the crop clip, letterbox stays black).
+                val dstLeft = (0f - crop.left) / crop.width * size.width
+                val dstTop = (0f - crop.top) / crop.height * size.height
+                val dstRight = (1f - crop.left) / crop.width * size.width
+                val dstBottom = (1f - crop.top) / crop.height * size.height
+                drawImage(
+                    image = bitmap,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(bitmap.width, bitmap.height),
+                    dstOffset = IntOffset(dstLeft.roundToInt(), dstTop.roundToInt()),
+                    dstSize = IntSize(
+                        (dstRight - dstLeft).roundToInt().coerceAtLeast(1),
+                        (dstBottom - dstTop).roundToInt().coerceAtLeast(1),
+                    ),
+                )
+            }
+            Text(
+                "Preview — tap to close",
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(24.dp),
+            )
+        }
+    }
+}

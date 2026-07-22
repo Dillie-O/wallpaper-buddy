@@ -21,6 +21,8 @@ data class WallpaperEntity(
     val cropBottom: Float? = null,
     /** Dedup key ("name:size") when imported by folder sync; null for manual imports. */
     val sourceKey: String? = null,
+    /** SHA-256 of the image bytes; used to block duplicate imports from any source. */
+    val contentHash: String? = null,
     val addedAt: Long,
     val lastAppliedAt: Long? = null,
 ) {

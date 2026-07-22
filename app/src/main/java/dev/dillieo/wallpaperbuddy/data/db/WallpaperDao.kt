@@ -3,6 +3,7 @@ package dev.dillieo.wallpaperbuddy.data.db
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,24 @@ interface WallpaperDao {
 
     @Query("SELECT sourceKey FROM wallpapers WHERE sourceKey IS NOT NULL")
     suspend fun getSourceKeys(): List<String>
+
+    @Query("SELECT contentHash FROM wallpapers WHERE contentHash IS NOT NULL")
+    suspend fun getContentHashes(): List<String>
+
+    @Query("SELECT * FROM wallpapers WHERE contentHash IS NULL")
+    suspend fun getMissingContentHashes(): List<WallpaperEntity>
+
+    @Query("UPDATE wallpapers SET contentHash = :hash WHERE id = :id")
+    suspend fun setContentHash(id: Long, hash: String)
+
+    @Query("SELECT contentHash FROM deleted_imports")
+    suspend fun getTombstones(): List<String>
+
+    @Insert(entity = DeletedImport::class, onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addTombstone(tombstone: DeletedImport)
+
+    @Query("DELETE FROM deleted_imports WHERE contentHash = :hash")
+    suspend fun removeTombstone(hash: String)
 
     @Insert
     suspend fun insert(entity: WallpaperEntity): Long

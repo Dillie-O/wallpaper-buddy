@@ -49,6 +49,7 @@ class FolderSyncRepository(
             .getOrNull() ?: return@withContext null
         if (!tree.isDirectory || !tree.canRead()) return@withContext null
 
+        images.ensureContentHashes()
         val existingKeys = images.getSourceKeys()
         var imported = 0
         for (file in tree.listFiles()) {
@@ -57,7 +58,10 @@ class FolderSyncRepository(
             val name = file.name ?: continue
             val key = "$name:${file.length()}"
             if (key in existingKeys) continue
-            if (images.importStream(file.uri, name, key) != null) imported++
+            // importStream hash-dedups against the whole library (including
+            // manual imports of the same image) and honors deletion tombstones.
+            val outcome = images.importStream(file.uri, name, key, respectTombstones = true)
+            if (outcome == ImportOutcome.IMPORTED) imported++
         }
         imported
     }

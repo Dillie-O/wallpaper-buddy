@@ -5,7 +5,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import dev.dillieo.wallpaperbuddy.data.WallpaperTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,8 +44,9 @@ class WallpaperApplier(private val context: Context) {
         }
 
     /**
-     * Decode just the cropped region (memory-safe for huge source images) and
-     * scale it to exactly the screen's portrait resolution.
+     * Decode just the visible region (memory-safe for huge source images) and
+     * compose it onto a screen-sized canvas. Crops that reach past the image
+     * edge (zoomed out) get black letterbox bars.
      */
     private fun renderForScreen(file: File, crop: NormalizedRect?): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -51,10 +56,20 @@ class WallpaperApplier(private val context: Context) {
         if (imageW <= 0 || imageH <= 0) return null
 
         val screen = ScreenInfo.portraitSize(context)
-        val effectiveCrop = CropCalculator.sanitize(
-            crop ?: CropCalculator.autoFit(imageW, imageH, screen.width, screen.height)
+        val autoFit = { CropCalculator.autoFit(imageW, imageH, screen.width, screen.height) }
+        var effectiveCrop = CropCalculator.ensureValid(crop ?: autoFit())
+        val placement = CropCalculator.placement(effectiveCrop)
+            ?: CropCalculator.placement(autoFit().also { effectiveCrop = it })
+            ?: return null
+
+        val region = CropCalculator.toPixelRect(
+            NormalizedRect(placement.srcLeft, placement.srcTop, placement.srcRight, placement.srcBottom),
+            imageW, imageH,
         )
-        val region = CropCalculator.toPixelRect(effectiveCrop, imageW, imageH)
+        val dstLeft = placement.dstLeftFrac * screen.width
+        val dstTop = placement.dstTopFrac * screen.height
+        val dstRight = placement.dstRightFrac * screen.width
+        val dstBottom = placement.dstBottomFrac * screen.height
 
         @Suppress("DEPRECATION")
         val decoder = file.inputStream().use { input ->
@@ -64,7 +79,10 @@ class WallpaperApplier(private val context: Context) {
         val decoded = try {
             val opts = BitmapFactory.Options().apply {
                 inSampleSize = CropCalculator.sampleSize(
-                    region.width, region.height, screen.width, screen.height,
+                    region.width,
+                    region.height,
+                    (dstRight - dstLeft).toInt().coerceAtLeast(1),
+                    (dstBottom - dstTop).toInt().coerceAtLeast(1),
                 )
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
@@ -76,9 +94,17 @@ class WallpaperApplier(private val context: Context) {
             decoder.recycle()
         } ?: return null
 
-        if (decoded.width == screen.width && decoded.height == screen.height) return decoded
-        val scaled = Bitmap.createScaledBitmap(decoded, screen.width, screen.height, true)
-        if (scaled != decoded) decoded.recycle()
-        return scaled
+        val output = Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888)
+        Canvas(output).apply {
+            drawColor(Color.BLACK)
+            drawBitmap(
+                decoded,
+                null,
+                RectF(dstLeft, dstTop, dstRight, dstBottom),
+                Paint(Paint.FILTER_BITMAP_FLAG),
+            )
+        }
+        decoded.recycle()
+        return output
     }
 }

@@ -14,11 +14,14 @@ enum class WallpaperTarget { HOME, LOCK, BOTH }
 
 enum class RotationPool { ALL, FAVORITES }
 
+enum class RotationOrder { SHUFFLE, SEQUENTIAL }
+
 data class RotationSettings(
     val enabled: Boolean,
     val intervalMinutes: Long,
     val target: WallpaperTarget,
     val pool: RotationPool,
+    val order: RotationOrder,
     val syncFolderUri: String?,
 )
 
@@ -31,6 +34,7 @@ class SettingsRepository(private val context: Context) {
         val rotationIntervalMinutes = longPreferencesKey("rotation_interval_minutes")
         val rotationTarget = stringPreferencesKey("rotation_target")
         val rotationPool = stringPreferencesKey("rotation_pool")
+        val rotationOrder = stringPreferencesKey("rotation_order")
         val syncFolderUri = stringPreferencesKey("sync_folder_uri")
         val shuffleQueue = stringPreferencesKey("shuffle_queue")
         val lastAppliedId = longPreferencesKey("last_applied_id")
@@ -44,6 +48,8 @@ class SettingsRepository(private val context: Context) {
                 ?: WallpaperTarget.BOTH,
             pool = prefs[Keys.rotationPool]?.let { runCatching { RotationPool.valueOf(it) }.getOrNull() }
                 ?: RotationPool.ALL,
+            order = prefs[Keys.rotationOrder]?.let { runCatching { RotationOrder.valueOf(it) }.getOrNull() }
+                ?: RotationOrder.SHUFFLE,
             syncFolderUri = prefs[Keys.syncFolderUri],
         )
     }
@@ -61,6 +67,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setRotationPool(pool: RotationPool) =
         context.dataStore.edit { it[Keys.rotationPool] = pool.name }
+
+    suspend fun setRotationOrder(order: RotationOrder) =
+        context.dataStore.edit { it[Keys.rotationOrder] = order.name }
 
     suspend fun setSyncFolderUri(uri: String?) = context.dataStore.edit { prefs ->
         if (uri == null) prefs.remove(Keys.syncFolderUri) else prefs[Keys.syncFolderUri] = uri

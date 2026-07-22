@@ -32,10 +32,19 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun import(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            val count = images.importUris(uris)
+            val summary = images.importUris(uris)
+            val parts = buildList {
+                if (summary.imported > 0) {
+                    add("Imported ${summary.imported} image${if (summary.imported == 1) "" else "s"}")
+                }
+                if (summary.duplicates > 0) {
+                    add("skipped ${summary.duplicates} duplicate${if (summary.duplicates == 1) "" else "s"}")
+                }
+                if (summary.failed > 0) add("${summary.failed} failed")
+            }
             _messages.emit(
-                if (count > 0) "Imported $count image${if (count == 1) "" else "s"}"
-                else "Couldn't import those images"
+                if (parts.isEmpty()) "Couldn't import those images"
+                else parts.joinToString(", ")
             )
         }
     }
@@ -48,6 +57,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             images.delete(entity)
             _messages.emit("Deleted ${entity.displayName}")
+        }
+    }
+
+    fun deleteAll(ids: Set<Long>) {
+        viewModelScope.launch {
+            val targets = wallpapers.value.filter { it.id in ids }
+            targets.forEach { images.delete(it) }
+            _messages.emit("Deleted ${targets.size} image${if (targets.size == 1) "" else "s"}")
         }
     }
 

@@ -6,6 +6,23 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [0.3.0] - 2026-07-22
+
+### Added
+- Content-aware crop suggestion: when a wallpaper has no manual crop, rotation
+  and quick-apply now bias the auto-fit window toward the most visually
+  detailed region (edge-density heuristic) instead of always centering. The
+  crop size is unchanged — only its position shifts.
+- "Suggest" button in the crop editor to preview the suggested framing and
+  fine-tune or save it.
+- Suggestions are computed once and cached (Room v3), backfilled a few images
+  at a time so a large library never stalls a rotation tick. A flat or
+  featureless image falls back to the exact centered crop as before.
+
+### Changed
+- Room database migrated to v3 (cached suggested-crop columns); existing
+  libraries and manual crops are preserved and untouched.
+
 ## [0.2.3] - 2026-07-22
 
 ### Fixed

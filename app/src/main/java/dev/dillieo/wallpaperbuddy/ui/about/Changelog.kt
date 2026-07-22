@@ -12,6 +12,14 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "0.3.0",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Rotation and quick-apply now pick a smarter crop position instead of always centering",
+            "New \"Suggest\" button in the crop editor to preview and tweak the suggested framing",
+        ),
+    ),
+    Release(
         version = "0.2.3",
         date = "2026-07-22",
         highlights = listOf(

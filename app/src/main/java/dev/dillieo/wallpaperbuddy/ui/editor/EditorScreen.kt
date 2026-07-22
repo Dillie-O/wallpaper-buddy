@@ -130,12 +130,13 @@ fun EditorScreen(
                 val frameLeft = (canvasW - frameW) / 2f
                 val frameTop = (canvasH - frameH) / 2f
 
-                // Restore the saved crop (or auto-fit) once per wallpaper, after
-                // the canvas has been measured.
+                // Restore the effective crop (manual, else suggestion, else
+                // auto-fit) once per wallpaper, after the canvas is measured —
+                // matches what rotation and quick-apply would show.
                 LaunchedEffect(entity?.id, canvasW, canvasH) {
                     val e = entity ?: return@LaunchedEffect
                     if (initializedForId == e.id || canvasW <= 0f) return@LaunchedEffect
-                    val crop = e.savedCrop?.let { CropCalculator.ensureValid(it) }
+                    val crop = e.effectiveCrop?.let { CropCalculator.ensureValid(it) }
                         ?: CropCalculator.autoFit(e.width, e.height, screen.width, screen.height)
                     val (z, ox, oy) = EditorMath.transformForCrop(
                         crop, e.width.toFloat(), e.height.toFloat(), frameW, frameH,
@@ -213,22 +214,44 @@ fun EditorScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // Repositions the live transform to show `crop` without saving it.
+                fun jumpTo(crop: dev.dillieo.wallpaperbuddy.domain.NormalizedRect) {
+                    val frame = currentFrame ?: return
+                    val (z, ox, oy) = EditorMath.transformForCrop(
+                        CropCalculator.ensureValid(crop), imageW, imageH, frame.width, frame.height,
+                    )
+                    zoom = z; offsetX = ox; offsetY = oy
+                }
+
                 OutlinedButton(
                     onClick = {
                         val e = entity ?: return@OutlinedButton
-                        val frame = currentFrame ?: return@OutlinedButton
-                        val crop = CropCalculator.autoFit(
-                            e.width, e.height,
-                            viewModel.screenSize.width, viewModel.screenSize.height,
+                        jumpTo(
+                            CropCalculator.autoFit(
+                                e.width, e.height,
+                                viewModel.screenSize.width, viewModel.screenSize.height,
+                            )
                         )
-                        val (z, ox, oy) = EditorMath.transformForCrop(
-                            crop, imageW, imageH, frame.width, frame.height,
-                        )
-                        zoom = z; offsetX = ox; offsetY = oy
                         viewModel.clearCrop()
                     },
                     modifier = Modifier.weight(1f),
                 ) { Text("Auto-fit") }
+
+                OutlinedButton(
+                    onClick = {
+                        val e = entity ?: return@OutlinedButton
+                        // Preview the algorithm's suggestion specifically, even if
+                        // a manual crop is saved. Falls back to auto-fit position
+                        // when no suggestion has been computed yet.
+                        jumpTo(
+                            e.suggestedCrop ?: CropCalculator.autoFit(
+                                e.width, e.height,
+                                viewModel.screenSize.width, viewModel.screenSize.height,
+                            )
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Suggest") }
 
                 OutlinedButton(
                     onClick = { showPreview = true },

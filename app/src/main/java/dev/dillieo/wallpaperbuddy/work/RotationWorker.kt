@@ -26,6 +26,9 @@ class RotationWorker(
         // Pull in any new images from the sync folder first; a sync failure
         // should never block rotation itself.
         runCatching { container.folderSyncRepository.syncNow() }
+        // Backfill a few missing crop suggestions per tick (bounded so this
+        // never stalls the rotation). Runs regardless of folder-sync config.
+        runCatching { container.imageRepository.ensureSuggestedCrops() }
 
         val config = settings.currentRotationSettings()
         val pool = when (config.pool) {
@@ -54,7 +57,7 @@ class RotationWorker(
 
         val applied = container.wallpaperApplier.apply(
             file = images.fileFor(entity),
-            crop = entity.savedCrop,
+            crop = entity.effectiveCrop,
             target = config.target,
         )
         if (applied) {

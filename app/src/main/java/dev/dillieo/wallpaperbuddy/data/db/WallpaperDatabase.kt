@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [WallpaperEntity::class, DeletedImport::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class WallpaperDatabase : RoomDatabase() {
@@ -30,13 +30,23 @@ abstract class WallpaperDatabase : RoomDatabase() {
             }
         }
 
+        /** v3: cached content-aware suggested crop columns. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `wallpapers` ADD COLUMN `suggestedCropLeft` REAL")
+                db.execSQL("ALTER TABLE `wallpapers` ADD COLUMN `suggestedCropTop` REAL")
+                db.execSQL("ALTER TABLE `wallpapers` ADD COLUMN `suggestedCropRight` REAL")
+                db.execSQL("ALTER TABLE `wallpapers` ADD COLUMN `suggestedCropBottom` REAL")
+            }
+        }
+
         fun get(context: Context): WallpaperDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     WallpaperDatabase::class.java,
                     "wallpaper-buddy.db",
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }

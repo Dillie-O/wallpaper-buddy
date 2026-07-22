@@ -6,6 +6,10 @@ import android.net.Uri
 import dev.dillieo.wallpaperbuddy.data.db.DeletedImport
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperDao
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperEntity
+import dev.dillieo.wallpaperbuddy.domain.EnergyAnalyzer
+import dev.dillieo.wallpaperbuddy.domain.NormalizedRect
+import dev.dillieo.wallpaperbuddy.domain.ScreenInfo
+import dev.dillieo.wallpaperbuddy.domain.SmartCrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -57,6 +61,7 @@ class ImageRepository(
      */
     suspend fun importUris(uris: List<Uri>): ImportSummary = withContext(Dispatchers.IO) {
         ensureContentHashes()
+        ensureSuggestedCrops()
         var imported = 0
         var duplicates = 0
         var failed = 0
@@ -110,7 +115,7 @@ class ImageRepository(
                 dao.removeTombstone(hash)
             }
 
-            dao.insert(
+            val id = dao.insert(
                 WallpaperEntity(
                     fileName = file.name,
                     displayName = displayName,
@@ -121,6 +126,8 @@ class ImageRepository(
                     addedAt = System.currentTimeMillis(),
                 )
             )
+            // Ready a suggestion immediately so the first apply/rotation uses it.
+            runCatching { computeAndCacheSuggestedCrop(id, file, opts.outWidth, opts.outHeight) }
             ImportOutcome.IMPORTED
         } catch (e: Exception) {
             file.delete()
@@ -154,6 +161,39 @@ class ImageRepository(
             val file = fileFor(entity)
             if (file.exists()) {
                 runCatching { dao.setContentHash(entity.id, sha256(file)) }
+            }
+        }
+    }
+
+    /**
+     * Compute the content-aware suggested crop for one image and cache it.
+     * Returns null (leaving the columns null) if the image can't be analyzed —
+     * callers fall through to plain auto-fit in that case.
+     */
+    private suspend fun computeAndCacheSuggestedCrop(
+        id: Long,
+        file: File,
+        width: Int,
+        height: Int,
+    ): NormalizedRect? = withContext(Dispatchers.IO) {
+        val grid = EnergyAnalyzer.computeEnergyGrid(file) ?: return@withContext null
+        val screen = ScreenInfo.portraitSize(context)
+        val crop = SmartCrop.suggestCrop(grid, width, height, screen.width, screen.height)
+        runCatching { dao.setSuggestedCrop(id, crop.left, crop.top, crop.right, crop.bottom) }
+        crop
+    }
+
+    /**
+     * Backfill suggested crops for rows that don't have one yet (legacy images,
+     * or ones whose analysis previously failed). Bounded per call because each
+     * row decodes a bitmap — an unbounded pass could stall a rotation tick, so
+     * work spreads across successive calls and self-terminates once caught up.
+     */
+    suspend fun ensureSuggestedCrops(limit: Int = 8) = withContext(Dispatchers.IO) {
+        for (entity in dao.getMissingSuggestedCrops().take(limit)) {
+            val file = fileFor(entity)
+            if (file.exists()) {
+                runCatching { computeAndCacheSuggestedCrop(entity.id, file, entity.width, entity.height) }
             }
         }
     }

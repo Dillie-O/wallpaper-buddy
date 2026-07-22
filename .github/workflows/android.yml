@@ -5,6 +5,9 @@ on:
     branches: ["**"]
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -38,3 +41,17 @@ jobs:
         with:
           name: test-reports
           path: app/build/reports/tests/
+
+      # Rolling "latest-debug" release so the APK is a direct download link
+      # (Actions artifacts are zip-wrapped, which is awkward on a tablet).
+      - name: Publish rolling debug release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk wallpaper-buddy-debug.apk
+          gh release delete latest-debug --cleanup-tag --yes || true
+          gh release create latest-debug wallpaper-buddy-debug.apk \
+            --prerelease \
+            --title "Latest debug build" \
+            --notes "Debug APK built from ${{ github.sha }} on branch ${{ github.ref_name }}."

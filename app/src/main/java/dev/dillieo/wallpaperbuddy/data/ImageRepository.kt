@@ -184,6 +184,19 @@ class ImageRepository(
     }
 
     /**
+     * The suggested crop for one image, computing and caching it on demand if
+     * it hasn't been analyzed yet. Returns null only when the image can't be
+     * decoded (callers then fall back to plain auto-fit).
+     */
+    suspend fun ensureSuggestionFor(entity: WallpaperEntity): NormalizedRect? =
+        withContext(Dispatchers.IO) {
+            entity.suggestedCrop?.let { return@withContext it }
+            val file = fileFor(entity)
+            if (!file.exists()) return@withContext null
+            computeAndCacheSuggestedCrop(entity.id, file, entity.width, entity.height)
+        }
+
+    /**
      * Backfill suggested crops for rows that don't have one yet (legacy images,
      * or ones whose analysis previously failed). Bounded per call because each
      * row decodes a bitmap — an unbounded pass could stall a rotation tick, so

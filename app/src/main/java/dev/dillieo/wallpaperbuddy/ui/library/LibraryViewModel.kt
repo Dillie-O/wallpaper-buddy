@@ -28,6 +28,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _messages = MutableSharedFlow<String>()
     val messages: SharedFlow<String> = _messages
 
+    init {
+        // Chip away at suggested-crop backfill for pre-existing images whenever
+        // the library is opened, so rotation and quick-apply get content-aware
+        // framing without waiting on rotation ticks. Bounded and self-limiting.
+        viewModelScope.launch { images.ensureSuggestedCrops() }
+    }
+
     fun fileFor(entity: WallpaperEntity): File = images.fileFor(entity)
 
     fun import(uris: List<Uri>) {

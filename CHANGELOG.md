@@ -6,6 +6,20 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [0.3.1] - 2026-07-22
+
+### Fixed
+- "Suggest" in the crop editor no longer snaps to dead center for images
+  imported before v0.3.0. Their suggestions were never computed (backfill only
+  ran during rotation), so the button fell back to centering. Suggestions are
+  now computed on demand when you open the editor or tap Suggest, and the
+  library backfills existing images on open so rotation benefits too.
+
+### Changed
+- Crop-suggestion energy metric now squares the edge gradient, so a small,
+  high-contrast subject (a character, sharp linework) outweighs large smooth
+  areas (sky, gradients) — the suggestion tracks the subject more reliably.
+
 ## [0.3.0] - 2026-07-22
 
 ### Added

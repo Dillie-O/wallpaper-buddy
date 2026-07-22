@@ -49,8 +49,12 @@ object EnergyAnalyzer {
                 luma[i] = 0.299f * r + 0.587f * g + 0.114f * b
             }
 
-            // Central-difference gradient magnitude; edge pixels use their
-            // nearest interior neighbor so the grid stays fully populated.
+            // Central-difference gradient magnitude, squared. Squaring makes a
+            // small area of strong edges (a character, hard linework) outweigh a
+            // large area of weak gradients (sky, smooth ramps), so the crop
+            // gravitates to the actual subject rather than being dragged toward
+            // whatever soft background covers the most pixels. Edge pixels use
+            // their nearest interior neighbor so the grid stays fully populated.
             val energy = FloatArray(w * h)
             for (y in 0 until h) {
                 for (x in 0 until w) {
@@ -58,7 +62,8 @@ object EnergyAnalyzer {
                     val right = luma[y * w + (x + 1).coerceAtMost(w - 1)]
                     val up = luma[(y - 1).coerceAtLeast(0) * w + x]
                     val down = luma[(y + 1).coerceAtMost(h - 1) * w + x]
-                    energy[y * w + x] = Math.abs(right - left) + Math.abs(down - up)
+                    val g = Math.abs(right - left) + Math.abs(down - up)
+                    energy[y * w + x] = g * g
                 }
             }
             SmartCrop.EnergyGrid(w, h, energy)

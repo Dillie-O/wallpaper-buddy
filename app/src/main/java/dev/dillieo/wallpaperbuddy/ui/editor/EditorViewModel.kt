@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import dev.dillieo.wallpaperbuddy.WallpaperBuddyApp
 import dev.dillieo.wallpaperbuddy.data.WallpaperTarget
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperEntity
+import dev.dillieo.wallpaperbuddy.domain.CropCalculator
 import dev.dillieo.wallpaperbuddy.domain.NormalizedRect
 import dev.dillieo.wallpaperbuddy.domain.ScreenInfo
 import dev.dillieo.wallpaperbuddy.domain.ScreenSize
@@ -35,6 +36,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val _messages = MutableSharedFlow<String>()
     val messages: SharedFlow<String> = _messages
 
+    // Emits the suggested crop for the editor to jump to; computed on demand
+    // (async) when the Suggest button is tapped.
+    private val _suggestionReady = MutableSharedFlow<NormalizedRect>(extraBufferCapacity = 1)
+    val suggestionReady: SharedFlow<NormalizedRect> = _suggestionReady
+
     val screenSize: ScreenSize = ScreenInfo.portraitSize(application)
 
     fun load(id: Long) {
@@ -43,7 +49,37 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             val entity = images.getById(id) ?: return@launch
             _wallpaper.value = entity
             _displayBitmap.value = withContext(Dispatchers.IO) { decodeForDisplay(entity) }
+            // Backfill the suggestion for images imported before this feature so
+            // Suggest/Preview reflect the image content immediately, not center.
+            if (entity.suggestedCrop == null) {
+                images.ensureSuggestionFor(entity)?.let { cacheSuggestion(entity.id, it) }
+            }
         }
+    }
+
+    /** Compute (if needed) and broadcast the suggested crop for the Suggest button. */
+    fun requestSuggestion() {
+        val entity = _wallpaper.value ?: return
+        viewModelScope.launch {
+            val suggestion = images.ensureSuggestionFor(entity)
+                ?: CropCalculator.autoFit(
+                    entity.width, entity.height, screenSize.width, screenSize.height,
+                )
+            cacheSuggestion(entity.id, suggestion)
+            _suggestionReady.emit(suggestion)
+        }
+    }
+
+    /** Mirror a freshly computed suggestion into the in-memory entity. */
+    private fun cacheSuggestion(id: Long, crop: NormalizedRect) {
+        val current = _wallpaper.value ?: return
+        if (current.id != id || current.suggestedCrop != null) return
+        _wallpaper.value = current.copy(
+            suggestedCropLeft = crop.left,
+            suggestedCropTop = crop.top,
+            suggestedCropRight = crop.right,
+            suggestedCropBottom = crop.bottom,
+        )
     }
 
     /** Downsampled decode for on-screen editing; the full image is only used when applying. */

@@ -12,6 +12,14 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "0.3.1",
+        date = "2026-07-22",
+        highlights = listOf(
+            "Fixed \"Suggest\" always centering for wallpapers added before the feature existed",
+            "Crop suggestions now lock onto the subject more reliably over large smooth backgrounds",
+        ),
+    ),
+    Release(
         version = "0.3.0",
         date = "2026-07-22",
         highlights = listOf(

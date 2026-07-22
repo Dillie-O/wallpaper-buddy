@@ -89,6 +89,20 @@ fun EditorScreen(
     val imageW = entity?.width?.toFloat() ?: 0f
     val imageH = entity?.height?.toFloat() ?: 0f
 
+    // Repositions the live transform to show `crop` without saving it.
+    fun jumpTo(crop: dev.dillieo.wallpaperbuddy.domain.NormalizedRect) {
+        val frame = currentFrame ?: return
+        val (z, ox, oy) = EditorMath.transformForCrop(
+            CropCalculator.ensureValid(crop), imageW, imageH, frame.width, frame.height,
+        )
+        zoom = z; offsetX = ox; offsetY = oy
+    }
+
+    // The suggestion may be computed on demand (async), so jump when it's ready.
+    LaunchedEffect(entity?.id) {
+        viewModel.suggestionReady.collect { jumpTo(it) }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -214,15 +228,6 @@ fun EditorScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Repositions the live transform to show `crop` without saving it.
-                fun jumpTo(crop: dev.dillieo.wallpaperbuddy.domain.NormalizedRect) {
-                    val frame = currentFrame ?: return
-                    val (z, ox, oy) = EditorMath.transformForCrop(
-                        CropCalculator.ensureValid(crop), imageW, imageH, frame.width, frame.height,
-                    )
-                    zoom = z; offsetX = ox; offsetY = oy
-                }
-
                 OutlinedButton(
                     onClick = {
                         val e = entity ?: return@OutlinedButton
@@ -238,18 +243,9 @@ fun EditorScreen(
                 ) { Text("Auto-fit") }
 
                 OutlinedButton(
-                    onClick = {
-                        val e = entity ?: return@OutlinedButton
-                        // Preview the algorithm's suggestion specifically, even if
-                        // a manual crop is saved. Falls back to auto-fit position
-                        // when no suggestion has been computed yet.
-                        jumpTo(
-                            e.suggestedCrop ?: CropCalculator.autoFit(
-                                e.width, e.height,
-                                viewModel.screenSize.width, viewModel.screenSize.height,
-                            )
-                        )
-                    },
+                    // Computes the content-aware suggestion on demand if it hasn't
+                    // been cached yet, then jumps to it (see suggestionReady).
+                    onClick = { viewModel.requestSuggestion() },
                     modifier = Modifier.weight(1f),
                 ) { Text("Suggest") }
 

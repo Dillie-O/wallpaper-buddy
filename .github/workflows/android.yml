@@ -44,8 +44,10 @@ jobs:
 
       # Rolling "latest-debug" release so the APK is a direct download link
       # (Actions artifacts are zip-wrapped, which is awkward on a tablet).
+      # Scoped to main and feature branches so infra/docs branch pushes don't
+      # clobber whatever dev build is currently being tested.
       - name: Publish rolling debug release
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feature/'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

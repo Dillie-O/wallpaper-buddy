@@ -14,6 +14,7 @@ import dev.dillieo.wallpaperbuddy.ui.about.AboutScreen
 import dev.dillieo.wallpaperbuddy.ui.editor.EditorScreen
 import dev.dillieo.wallpaperbuddy.ui.library.LibraryScreen
 import dev.dillieo.wallpaperbuddy.ui.settings.SettingsScreen
+import dev.dillieo.wallpaperbuddy.ui.splash.SplashScreen
 import dev.dillieo.wallpaperbuddy.ui.theme.WallpaperBuddyTheme
 
 class MainActivity : ComponentActivity() {
@@ -31,7 +32,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun WallpaperBuddyNavHost() {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = "library") {
+    NavHost(navController = navController, startDestination = "splash") {
+        composable("splash") {
+            SplashScreen(
+                onFinished = {
+                    navController.navigate("library") {
+                        popUpTo("splash") { inclusive = true }
+                    }
+                },
+            )
+        }
         composable("library") {
             LibraryScreen(
                 onOpenEditor = { id -> navController.navigate("editor/$id") },

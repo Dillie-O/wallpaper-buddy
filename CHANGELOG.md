@@ -6,6 +6,21 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [0.3.3] - 2026-07-23
+
+### Fixed
+- Crop suggestions were computed once and cached forever, so a wallpaper
+  analyzed by an older version kept its old framing even after the algorithm
+  improved (e.g. one stuck framing the wrong side of the image). Suggestions now
+  carry an algorithm version and are automatically recomputed when it changes.
+
+### Added (internal)
+- Real-image regression tests that assert framing on actual wallpaper fixtures
+  (`src/test/resources/wallpapers/`); `EnergyAnalyzer` refactored to a pure,
+  JVM-testable energy function. A round of color-contrast (Achanta) saliency was
+  prototyped against these fixtures and dropped — it regressed the cases that
+  already worked, and the real issue was the stale cache above.
+
 ## [0.3.2] - 2026-07-22
 
 ### Changed

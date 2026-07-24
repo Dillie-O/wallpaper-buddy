@@ -35,14 +35,26 @@ interface WallpaperDao {
     @Query("UPDATE wallpapers SET contentHash = :hash WHERE id = :id")
     suspend fun setContentHash(id: Long, hash: String)
 
-    @Query("SELECT * FROM wallpapers WHERE suggestedCropLeft IS NULL")
-    suspend fun getMissingSuggestedCrops(): List<WallpaperEntity>
+    /** Rows whose cached suggestion is missing or was computed by an older algorithm. */
+    @Query(
+        "SELECT * FROM wallpapers WHERE suggestedCropLeft IS NULL " +
+            "OR suggestionVersion IS NULL OR suggestionVersion != :version"
+    )
+    suspend fun getStaleSuggestions(version: Int): List<WallpaperEntity>
 
     @Query(
         "UPDATE wallpapers SET suggestedCropLeft = :left, suggestedCropTop = :top, " +
-            "suggestedCropRight = :right, suggestedCropBottom = :bottom WHERE id = :id"
+            "suggestedCropRight = :right, suggestedCropBottom = :bottom, " +
+            "suggestionVersion = :version WHERE id = :id"
     )
-    suspend fun setSuggestedCrop(id: Long, left: Float?, top: Float?, right: Float?, bottom: Float?)
+    suspend fun setSuggestedCrop(
+        id: Long,
+        left: Float?,
+        top: Float?,
+        right: Float?,
+        bottom: Float?,
+        version: Int,
+    )
 
     @Query("SELECT contentHash FROM deleted_imports")
     suspend fun getTombstones(): List<String>

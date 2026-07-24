@@ -10,6 +10,16 @@ package dev.dillieo.wallpaperbuddy.domain
 object SmartCrop {
 
     /**
+     * Identifies the current suggestion algorithm (energy metric + search).
+     * Cached suggestions store the version they were computed with; when this
+     * value changes, stale suggestions are recomputed instead of being served
+     * forever. **Bump this whenever a change alters the suggested crop output**
+     * (e.g. the v0.3.1 squaring and v0.3.2 center bias) so existing libraries
+     * pick up the new framing.
+     */
+    const val ALGORITHM_VERSION = 2
+
+    /**
      * How strongly the search prefers central window positions. Applied as a
      * multiplier on each window's energy (1.0 at the center of travel, down to
      * `1 - CENTER_BIAS_STRENGTH` at either end), so an off-center window must

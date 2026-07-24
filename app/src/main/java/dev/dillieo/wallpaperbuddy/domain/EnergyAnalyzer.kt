@@ -31,44 +31,50 @@ object EnergyAnalyzer {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val bitmap = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return null
-
-        return try {
-            val w = bitmap.width
-            val h = bitmap.height
-            if (w <= 0 || h <= 0) return null
-
-            val pixels = IntArray(w * h)
-            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-
-            val luma = FloatArray(w * h)
-            for (i in pixels.indices) {
-                val p = pixels[i]
-                val r = (p shr 16) and 0xFF
-                val g = (p shr 8) and 0xFF
-                val b = p and 0xFF
-                luma[i] = 0.299f * r + 0.587f * g + 0.114f * b
-            }
-
-            // Central-difference gradient magnitude, squared. Squaring makes a
-            // small area of strong edges (a character, hard linework) outweigh a
-            // large area of weak gradients (sky, smooth ramps), so the crop
-            // gravitates to the actual subject rather than being dragged toward
-            // whatever soft background covers the most pixels. Edge pixels use
-            // their nearest interior neighbor so the grid stays fully populated.
-            val energy = FloatArray(w * h)
-            for (y in 0 until h) {
-                for (x in 0 until w) {
-                    val left = luma[y * w + (x - 1).coerceAtLeast(0)]
-                    val right = luma[y * w + (x + 1).coerceAtMost(w - 1)]
-                    val up = luma[(y - 1).coerceAtLeast(0) * w + x]
-                    val down = luma[(y + 1).coerceAtMost(h - 1) * w + x]
-                    val g = Math.abs(right - left) + Math.abs(down - up)
-                    energy[y * w + x] = g * g
-                }
-            }
-            SmartCrop.EnergyGrid(w, h, energy)
-        } finally {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w <= 0 || h <= 0) {
             bitmap.recycle()
+            return null
         }
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        bitmap.recycle()
+        return energyFromArgb(pixels, w, h)
+    }
+
+    /**
+     * The edge-energy grid for a block of ARGB pixels. Pure (no Android types)
+     * so it can be unit-tested on real images (SmartCropRealImageTest feeds it
+     * pre-decoded raw ARGB dumps of actual wallpapers).
+     *
+     * Central-difference gradient magnitude, squared. Squaring makes a small
+     * area of strong edges (a character, hard linework) outweigh a large area of
+     * weak gradients (sky, smooth ramps), so the crop gravitates to the actual
+     * subject. Edge pixels reuse their nearest interior neighbor so the grid
+     * stays fully populated.
+     */
+    fun energyFromArgb(pixels: IntArray, w: Int, h: Int): SmartCrop.EnergyGrid {
+        val luma = FloatArray(w * h)
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            luma[i] = 0.299f * r + 0.587f * g + 0.114f * b
+        }
+
+        val energy = FloatArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val left = luma[y * w + (x - 1).coerceAtLeast(0)]
+                val right = luma[y * w + (x + 1).coerceAtMost(w - 1)]
+                val up = luma[(y - 1).coerceAtLeast(0) * w + x]
+                val down = luma[(y + 1).coerceAtMost(h - 1) * w + x]
+                val g = Math.abs(right - left) + Math.abs(down - up)
+                energy[y * w + x] = g * g
+            }
+        }
+        return SmartCrop.EnergyGrid(w, h, energy)
     }
 }

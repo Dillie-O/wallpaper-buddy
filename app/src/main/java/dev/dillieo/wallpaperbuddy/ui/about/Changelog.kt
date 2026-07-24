@@ -12,6 +12,13 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "0.3.3",
+        date = "2026-07-23",
+        highlights = listOf(
+            "Crop suggestions now refresh when the framing improves, instead of keeping a stale older result",
+        ),
+    ),
+    Release(
         version = "0.3.2",
         date = "2026-07-22",
         highlights = listOf(

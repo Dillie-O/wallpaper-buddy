@@ -179,31 +179,40 @@ class ImageRepository(
         val grid = EnergyAnalyzer.computeEnergyGrid(file) ?: return@withContext null
         val screen = ScreenInfo.portraitSize(context)
         val crop = SmartCrop.suggestCrop(grid, width, height, screen.width, screen.height)
-        runCatching { dao.setSuggestedCrop(id, crop.left, crop.top, crop.right, crop.bottom) }
+        runCatching {
+            dao.setSuggestedCrop(
+                id, crop.left, crop.top, crop.right, crop.bottom, SmartCrop.ALGORITHM_VERSION,
+            )
+        }
         crop
     }
 
+    /** True when [entity]'s cached suggestion is missing or from an older algorithm. */
+    private fun WallpaperEntity.hasCurrentSuggestion(): Boolean =
+        suggestedCrop != null && suggestionVersion == SmartCrop.ALGORITHM_VERSION
+
     /**
-     * The suggested crop for one image, computing and caching it on demand if
-     * it hasn't been analyzed yet. Returns null only when the image can't be
-     * decoded (callers then fall back to plain auto-fit).
+     * The suggested crop for one image, (re)computing and caching it when it's
+     * missing or was produced by an older algorithm version. Returns null only
+     * when the image can't be decoded (callers then fall back to plain auto-fit).
      */
     suspend fun ensureSuggestionFor(entity: WallpaperEntity): NormalizedRect? =
         withContext(Dispatchers.IO) {
-            entity.suggestedCrop?.let { return@withContext it }
+            if (entity.hasCurrentSuggestion()) return@withContext entity.suggestedCrop
             val file = fileFor(entity)
-            if (!file.exists()) return@withContext null
+            if (!file.exists()) return@withContext entity.suggestedCrop
             computeAndCacheSuggestedCrop(entity.id, file, entity.width, entity.height)
         }
 
     /**
-     * Backfill suggested crops for rows that don't have one yet (legacy images,
-     * or ones whose analysis previously failed). Bounded per call because each
-     * row decodes a bitmap — an unbounded pass could stall a rotation tick, so
-     * work spreads across successive calls and self-terminates once caught up.
+     * Backfill suggested crops for rows that are missing one or were computed by
+     * an older algorithm version (so a metric change re-frames existing images).
+     * Bounded per call because each row decodes a bitmap — an unbounded pass
+     * could stall a rotation tick, so work spreads across successive calls and
+     * self-terminates once caught up.
      */
     suspend fun ensureSuggestedCrops(limit: Int = 8) = withContext(Dispatchers.IO) {
-        for (entity in dao.getMissingSuggestedCrops().take(limit)) {
+        for (entity in dao.getStaleSuggestions(SmartCrop.ALGORITHM_VERSION).take(limit)) {
             val file = fileFor(entity)
             if (file.exists()) {
                 runCatching { computeAndCacheSuggestedCrop(entity.id, file, entity.width, entity.height) }

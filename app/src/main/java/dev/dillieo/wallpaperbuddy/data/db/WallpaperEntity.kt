@@ -28,6 +28,8 @@ data class WallpaperEntity(
     val suggestedCropTop: Float? = null,
     val suggestedCropRight: Float? = null,
     val suggestedCropBottom: Float? = null,
+    /** Algorithm version the cached suggestion was computed with (null = legacy/stale). */
+    val suggestionVersion: Int? = null,
     val addedAt: Long,
     val lastAppliedAt: Long? = null,
 ) {

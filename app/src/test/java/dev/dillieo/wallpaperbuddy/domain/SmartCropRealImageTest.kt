@@ -50,16 +50,18 @@ class SmartCropRealImageTest {
             for (x in 0 until w) {
                 val sx0 = x * srcW / w
                 val sx1 = maxOf(sx0 + 1, (x + 1) * srcW / w)
-                var r = 0L; var g = 0L; var b = 0L; var n = 0L
+                var r = 0
+                var g = 0
+                var b = 0
+                var n = 0
                 for (sy in sy0 until sy1) for (sx in sx0 until sx1) {
                     val p = img.getRGB(sx, sy)
-                    r += (p shr 16) and 0xFF
-                    g += (p shr 8) and 0xFF
+                    r += (p ushr 16) and 0xFF
+                    g += (p ushr 8) and 0xFF
                     b += p and 0xFF
                     n++
                 }
-                out[y * w + x] = (0xFF shl 24) or
-                    (((r / n).toInt()) shl 16) or (((g / n).toInt()) shl 8) or (b / n).toInt()
+                out[y * w + x] = (0xFF shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
             }
         }
         return out

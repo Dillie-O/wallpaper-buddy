@@ -45,7 +45,8 @@ object EnergyAnalyzer {
 
     /**
      * The edge-energy grid for a block of ARGB pixels. Pure (no Android types)
-     * so it can be unit-tested on real images decoded via `javax.imageio`.
+     * so it can be unit-tested on real images (SmartCropRealImageTest feeds it
+     * pre-decoded raw ARGB dumps of actual wallpapers).
      *
      * Central-difference gradient magnitude, squared. Squaring makes a small
      * area of strong edges (a character, hard linework) outweigh a large area of

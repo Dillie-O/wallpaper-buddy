@@ -12,6 +12,14 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.0.0",
+        date = "2026-07-24",
+        highlights = listOf(
+            "New app icon and splash screen",
+            "Added a credit on the About screen — Made with ❤️ by Dillie-O Digital",
+        ),
+    ),
+    Release(
         version = "0.3.3",
         date = "2026-07-23",
         highlights = listOf(

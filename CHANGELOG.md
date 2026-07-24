@@ -6,6 +6,16 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.0.0] - 2026-07-24
+
+### Added
+- Real app branding: launcher icon, splash screen, and an in-app credit on the
+  About screen ("Made with ❤️ by Dillie-O Digital", linking to dillieo.me).
+
+This is the first 1.0 release — the app has covered its original goal (crop,
+apply, and rotate wallpapers sized for a tablet screen) since 0.3.x; this
+version just replaces the placeholder icon with real branding.
+
 ## [0.3.3] - 2026-07-23
 
 ### Fixed

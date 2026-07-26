@@ -13,7 +13,9 @@ class AppContainer(app: Application) {
     val settingsRepository by lazy { SettingsRepository(app) }
     val imageRepository by lazy { ImageRepository(app, database.wallpaperDao()) }
     val folderSyncRepository by lazy { FolderSyncRepository(app, settingsRepository, imageRepository) }
-    val wallpaperApplier by lazy { WallpaperApplier(app) }
+    val wallpaperApplier by lazy {
+        WallpaperApplier(app) { id -> settingsRepository.setLastWallpaperId(id) }
+    }
 }
 
 class WallpaperBuddyApp : Application() {

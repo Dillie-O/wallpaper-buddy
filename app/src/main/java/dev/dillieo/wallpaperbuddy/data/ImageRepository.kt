@@ -3,6 +3,7 @@ package dev.dillieo.wallpaperbuddy.data
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Log
 import dev.dillieo.wallpaperbuddy.data.db.DeletedImport
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperDao
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperEntity
@@ -130,6 +131,7 @@ class ImageRepository(
             runCatching { computeAndCacheSuggestedCrop(id, file, opts.outWidth, opts.outHeight) }
             ImportOutcome.IMPORTED
         } catch (e: Exception) {
+            Log.e(TAG, "Failed to import '$displayName'", e)
             file.delete()
             ImportOutcome.FAILED
         }
@@ -238,4 +240,8 @@ class ImageRepository(
             val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
             if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
         }
+
+    private companion object {
+        const val TAG = "ImageRepository"
+    }
 }

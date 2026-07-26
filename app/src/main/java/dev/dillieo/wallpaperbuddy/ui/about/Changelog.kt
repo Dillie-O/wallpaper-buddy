@@ -12,6 +12,14 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.0.1",
+        date = "2026-07-26",
+        highlights = listOf(
+            "Fixed a failed wallpaper change being treated as successful, which skipped that wallpaper instead of retrying",
+            "Added diagnostics to help track down the wallpaper occasionally reverting to the system default",
+        ),
+    ),
+    Release(
         version = "1.0.0",
         date = "2026-07-24",
         highlights = listOf(

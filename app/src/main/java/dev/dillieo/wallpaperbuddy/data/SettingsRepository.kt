@@ -3,6 +3,7 @@ package dev.dillieo.wallpaperbuddy.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -38,6 +39,9 @@ class SettingsRepository(private val context: Context) {
         val syncFolderUri = stringPreferencesKey("sync_folder_uri")
         val shuffleQueue = stringPreferencesKey("shuffle_queue")
         val lastAppliedId = longPreferencesKey("last_applied_id")
+
+        /** System wallpaper ID as of our last successful apply; see [getLastWallpaperId]. */
+        val lastWallpaperId = intPreferencesKey("last_wallpaper_id")
     }
 
     val rotationSettings: Flow<RotationSettings> = context.dataStore.data.map { prefs ->
@@ -86,4 +90,15 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setLastAppliedId(id: Long) =
         context.dataStore.edit { it[Keys.lastAppliedId] = id }
+
+    /**
+     * The system wallpaper ID recorded after our last successful apply, or null
+     * if we've never applied one. Compared against the live ID at the start of a
+     * rotation tick to detect a wallpaper that changed behind the app's back.
+     */
+    suspend fun getLastWallpaperId(): Int? =
+        context.dataStore.data.map { it[Keys.lastWallpaperId] }.first()
+
+    suspend fun setLastWallpaperId(id: Int) =
+        context.dataStore.edit { it[Keys.lastWallpaperId] = id }
 }

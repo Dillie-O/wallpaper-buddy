@@ -10,38 +10,95 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.util.Log
 import dev.dillieo.wallpaperbuddy.data.WallpaperTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Outcome of an apply attempt. Failures carry a reason so callers can log it. */
+sealed interface ApplyResult {
+    /** [wallpaperId] is the system's wallpaper ID after the change (0 if unreadable). */
+    data class Success(val wallpaperId: Int) : ApplyResult
+
+    data class Failed(val reason: String) : ApplyResult
+
+    val succeeded: Boolean get() = this is Success
+}
+
 /**
  * Crops a source image file to a normalized region and sets it as the device
  * wallpaper, scaled to the device's portrait screen resolution.
+ *
+ * @param recordWallpaperId invoked with the system's new wallpaper ID after every
+ *   successful apply. Wired here rather than at the call sites so *every* path
+ *   that changes the wallpaper (rotation, quick-apply, the editor) keeps the
+ *   stored ID current — otherwise [currentWallpaperId] drift checks would fire
+ *   on ordinary user-initiated applies.
  */
-class WallpaperApplier(private val context: Context) {
+class WallpaperApplier(
+    private val context: Context,
+    private val recordWallpaperId: suspend (Int) -> Unit = {},
+) {
+
+    /**
+     * The system's current wallpaper ID for [target]'s primary surface, or 0 when
+     * it can't be read. Comparing this against the last recorded ID detects a
+     * wallpaper that changed behind the app's back (e.g. an interrupted system
+     * write, another app, or a manual change).
+     */
+    fun currentWallpaperId(target: WallpaperTarget): Int = runCatching {
+        WallpaperManager.getInstance(context).getWallpaperId(trackingFlag(target))
+    }.getOrDefault(0)
 
     /**
      * @param crop region to use; pass null to auto-fit (center-crop).
-     * @return true on success.
      */
-    suspend fun apply(file: File, crop: NormalizedRect?, target: WallpaperTarget): Boolean =
+    suspend fun apply(file: File, crop: NormalizedRect?, target: WallpaperTarget): ApplyResult =
         withContext(Dispatchers.IO) {
             try {
-                val bitmap = renderForScreen(file, crop) ?: return@withContext false
-                val manager = WallpaperManager.getInstance(context)
-                val flags = when (target) {
-                    WallpaperTarget.HOME -> WallpaperManager.FLAG_SYSTEM
-                    WallpaperTarget.LOCK -> WallpaperManager.FLAG_LOCK
-                    WallpaperTarget.BOTH -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+                val bitmap = renderForScreen(file, crop) ?: run {
+                    // Distinguish a vanished file from an undecodable one — the
+                    // former means the library and disk have drifted apart.
+                    val reason = if (file.exists()) "could not decode" else "file is missing"
+                    Log.w(TAG, "Cannot render ${file.name}: $reason")
+                    return@withContext ApplyResult.Failed(reason)
                 }
-                manager.setBitmap(bitmap, null, true, flags)
-                bitmap.recycle()
-                true
+                val manager = WallpaperManager.getInstance(context)
+                val id = try {
+                    manager.setBitmap(bitmap, null, true, flagsFor(target))
+                } finally {
+                    // Recycle even when setBitmap throws — this is a screen-sized
+                    // ARGB_8888 bitmap and the failure path runs in the background.
+                    bitmap.recycle()
+                }
+                // setBitmap returns 0 *without throwing* when the system failed to
+                // store the wallpaper. Treating that as success would advance the
+                // rotation queue past an image that never actually appeared.
+                if (id == 0) {
+                    Log.w(TAG, "setBitmap reported failure (id 0) for ${file.name}")
+                    return@withContext ApplyResult.Failed("setBitmap returned 0")
+                }
+                val trackedId = currentWallpaperId(target)
+                recordWallpaperId(trackedId)
+                ApplyResult.Success(trackedId)
             } catch (e: Exception) {
-                false
+                Log.e(TAG, "Failed to apply wallpaper from ${file.name}", e)
+                ApplyResult.Failed(e.toString())
             }
         }
+
+    private fun flagsFor(target: WallpaperTarget): Int = when (target) {
+        WallpaperTarget.HOME -> WallpaperManager.FLAG_SYSTEM
+        WallpaperTarget.LOCK -> WallpaperManager.FLAG_LOCK
+        WallpaperTarget.BOTH -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+    }
+
+    /** Single surface to track for drift; BOTH follows the home screen. */
+    private fun trackingFlag(target: WallpaperTarget): Int = when (target) {
+        WallpaperTarget.LOCK -> WallpaperManager.FLAG_LOCK
+        else -> WallpaperManager.FLAG_SYSTEM
+    }
 
     /**
      * Decode just the visible region (memory-safe for huge source images) and
@@ -106,5 +163,9 @@ class WallpaperApplier(private val context: Context) {
         }
         decoded.recycle()
         return output
+    }
+
+    private companion object {
+        const val TAG = "WallpaperApplier"
     }
 }

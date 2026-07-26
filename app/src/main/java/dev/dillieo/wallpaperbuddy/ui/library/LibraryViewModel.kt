@@ -94,7 +94,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /** Quick apply: saved crop if present, otherwise auto-fit center crop. */
     fun apply(entity: WallpaperEntity, target: WallpaperTarget) {
         viewModelScope.launch {
-            val ok = applier.apply(images.fileFor(entity), entity.effectiveCrop, target)
+            val ok = applier.apply(images.fileFor(entity), entity.effectiveCrop, target).succeeded
             if (ok) {
                 images.markApplied(entity.id)
                 _messages.emit("Wallpaper applied")

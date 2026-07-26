@@ -1,11 +1,13 @@
 package dev.dillieo.wallpaperbuddy.work
 
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dev.dillieo.wallpaperbuddy.WallpaperBuddyApp
 import dev.dillieo.wallpaperbuddy.data.RotationOrder
 import dev.dillieo.wallpaperbuddy.data.RotationPool
+import dev.dillieo.wallpaperbuddy.domain.ApplyResult
 import dev.dillieo.wallpaperbuddy.domain.RotationQueue
 
 /**
@@ -31,6 +33,21 @@ class RotationWorker(
         runCatching { container.imageRepository.ensureSuggestedCrops() }
 
         val config = settings.currentRotationSettings()
+
+        // Diagnostic only: if the live wallpaper ID no longer matches what we
+        // recorded on our last apply, something changed it behind our back — an
+        // interrupted system write, another app, or a wallpaper set outside this
+        // app. We re-apply this tick regardless; this just leaves a breadcrumb.
+        // getWallpaperId returns a negative number when no wallpaper of that kind
+        // is configured, so only a positive recorded ID is a meaningful baseline.
+        val recordedId = settings.getLastWallpaperId()
+        if (recordedId != null && recordedId > 0) {
+            val liveId = container.wallpaperApplier.currentWallpaperId(config.target)
+            if (liveId != recordedId) {
+                Log.w(TAG, "Wallpaper changed outside the app: expected id $recordedId, found $liveId")
+            }
+        }
+
         val pool = when (config.pool) {
             RotationPool.ALL -> images.getAll()
             RotationPool.FAVORITES -> images.getFavorites()
@@ -55,17 +72,27 @@ class RotationWorker(
         } ?: return Result.success()
         val entity = pool.first { it.id == id }
 
-        val applied = container.wallpaperApplier.apply(
+        return when (val result = container.wallpaperApplier.apply(
             file = images.fileFor(entity),
             crop = entity.effectiveCrop,
             target = config.target,
-        )
-        if (applied) {
-            remainingQueue?.let { settings.setShuffleQueue(RotationQueue.encode(it)) }
-            settings.setLastAppliedId(id)
-            images.markApplied(id)
-            return Result.success()
+        )) {
+            is ApplyResult.Success -> {
+                // Only advance the queue on a genuine success, so a failed tick
+                // doesn't silently consume an image that never got displayed.
+                remainingQueue?.let { settings.setShuffleQueue(RotationQueue.encode(it)) }
+                settings.setLastAppliedId(id)
+                images.markApplied(id)
+                Result.success()
+            }
+            is ApplyResult.Failed -> {
+                Log.w(TAG, "Rotation tick failed for '${entity.displayName}': ${result.reason}")
+                Result.retry()
+            }
         }
-        return Result.retry()
+    }
+
+    private companion object {
+        const val TAG = "RotationWorker"
     }
 }

@@ -121,7 +121,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     fun apply(crop: NormalizedRect, target: WallpaperTarget) {
         val entity = _wallpaper.value ?: return
         viewModelScope.launch {
-            val ok = applier.apply(images.fileFor(entity), crop, target)
+            val ok = applier.apply(images.fileFor(entity), crop, target).succeeded
             if (ok) {
                 images.markApplied(entity.id)
                 _messages.emit("Wallpaper applied")

@@ -6,6 +6,23 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.0.1] - 2026-07-26
+
+### Fixed
+- A failed wallpaper apply could be recorded as a success. `WallpaperManager`
+  signals some failures by *returning 0* rather than throwing, and that return
+  value was ignored — so a rotation tick that never actually changed the
+  wallpaper would still advance the shuffle queue and mark the image as shown,
+  with no retry. Failures are now detected, the tick retries, and the queue only
+  advances on a genuine success.
+
+### Added (internal)
+- Logging on the wallpaper-apply and import failure paths, which previously
+  swallowed exceptions silently, and a check that reports when the wallpaper
+  changed outside the app (an interrupted system write, another app, or a manual
+  change). Groundwork for diagnosing the wallpaper occasionally reverting to the
+  system default — the app can now leave evidence instead of failing quietly.
+
 ## [1.0.0] - 2026-07-24
 
 ### Added

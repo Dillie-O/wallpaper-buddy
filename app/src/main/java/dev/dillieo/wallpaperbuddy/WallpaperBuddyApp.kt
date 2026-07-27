@@ -8,6 +8,7 @@ import dev.dillieo.wallpaperbuddy.data.ImageRepository
 import dev.dillieo.wallpaperbuddy.data.SettingsRepository
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperDatabase
 import dev.dillieo.wallpaperbuddy.domain.WallpaperApplier
+import dev.dillieo.wallpaperbuddy.work.RotationScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,6 +40,13 @@ class WallpaperBuddyApp : Application() {
                 "App",
                 "App process started (v${BuildConfig.VERSION_NAME}), " +
                     "device booted ${formatUptime(SystemClock.elapsedRealtime())} ago",
+            )
+            // Recorded here because this is the moment that matters: opening the
+            // app after noticing a missed rotation, when we want to know what the
+            // system thought was scheduled *before* launching reset anything.
+            container.diagnosticsLog.info(
+                "App",
+                "Rotation schedule: ${RotationScheduler.describeSchedule(this@WallpaperBuddyApp)}",
             )
         }
     }

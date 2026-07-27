@@ -6,6 +6,28 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.1.2] - 2026-07-27
+
+### Added (internal)
+- App starts now record WorkManager's own view of the rotation schedule: its
+  state, attempts so far, and when the system next intends to run it (including
+  how overdue that target already is). This is the only window into the failure
+  mode observed on-device where a rotation never runs at all — no app process,
+  no worker, yet the attempt count advances — and it separates work the system
+  is merely deferring (still enqueued, next-run time sliding) from work dropped
+  outright, which is what an OEM force-stop does until the app is next launched.
+- The wallpaper image-data probe added in 1.1.1 reports its exception type
+  instead of a bare "unknown". It returned "unknown" on every read, which meant
+  only that the call threw; naming the exception confirms whether the platform
+  is withholding read access before the probe is dropped.
+
+### Notes
+- Boot-time logging from 1.1.1 did its job: three readings across the
+  investigation window showed a single continuous uptime session, ruling out a
+  reboot as the cause of wallpapers reverting to the system default.
+- Rotation does not accumulate missed runs. A deferred tick happens once, late —
+  waking the device after a long idle applies one wallpaper, not a backlog.
+
 ## [1.1.1] - 2026-07-27
 
 ### Fixed

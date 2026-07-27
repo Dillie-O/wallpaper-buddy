@@ -54,22 +54,24 @@ class WallpaperApplier(
 
     /**
      * Whether the system holds actual wallpaper *image data* for [target] —
-     * distinct from [currentWallpaperId], which only reports the system's
+     * distinct from [currentWallpaperId], which reports only the system's
      * record. The two can disagree: a wallpaper that reverted to the system
-     * default while its ID stayed unchanged would read as `false` here.
+     * default while its ID stayed unchanged would read as "absent" here.
      *
-     * Returns null when it can't be determined. Read this as a hint, not proof:
-     * `getWallpaperFile` also yields null for a live wallpaper or when the
-     * platform withholds read access, which is indistinguishable from "nothing
-     * is set". A value that is normally `true` and flips to `false` around a
-     * reset is the signal worth acting on.
+     * On this project's device the call throws instead of answering, so the
+     * failure is reported with its exception type rather than a bare "unknown"
+     * — enough to confirm whether the platform is withholding read access
+     * (which needs a storage permission not worth adding for a diagnostic)
+     * before dropping this probe entirely.
      */
-    fun hasWallpaperData(target: WallpaperTarget): Boolean? = runCatching {
+    fun describeWallpaperData(target: WallpaperTarget): String = try {
         WallpaperManager.getInstance(context)
             .getWallpaperFile(trackingFlag(target))
             // The descriptor is ours to close.
-            ?.use { true } ?: false
-    }.getOrNull()
+            ?.use { "present" } ?: "absent"
+    } catch (e: Exception) {
+        "unavailable (${e.javaClass.simpleName})"
+    }
 
     /**
      * @param crop region to use; pass null to auto-fit (center-crop).

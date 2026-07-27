@@ -120,10 +120,10 @@ class RotationWorker(
         val diagnostics = container.diagnosticsLog
         val applier = container.wallpaperApplier
         val liveId = applier.currentWallpaperId(target)
-        val hasData = applier.hasWallpaperData(target)
         diagnostics.info(
             TAG,
-            "Wallpaper state: id=$liveId, imageData=${hasData ?: "unknown"}, target=${target.name}",
+            "Wallpaper state: id=$liveId, " +
+                "imageData=${applier.describeWallpaperData(target)}, target=${target.name}",
         )
 
         // getWallpaperId returns a negative number when no wallpaper of that kind

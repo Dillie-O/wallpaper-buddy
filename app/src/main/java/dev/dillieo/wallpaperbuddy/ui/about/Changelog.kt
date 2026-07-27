@@ -12,6 +12,14 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.1.0",
+        date = "2026-07-27",
+        highlights = listOf(
+            "New Diagnostics screen in Settings: see what the app did when applying or rotating a wallpaper",
+            "Share the activity log to Drive, email, or anywhere else when something goes wrong",
+        ),
+    ),
+    Release(
         version = "1.0.1",
         date = "2026-07-26",
         highlights = listOf(

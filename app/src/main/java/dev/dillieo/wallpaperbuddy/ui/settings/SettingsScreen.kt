@@ -58,6 +58,7 @@ private val intervalOptions = listOf(
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val rotation by viewModel.rotationSettings.collectAsState()
@@ -193,6 +194,17 @@ fun SettingsScreen(
                     OutlinedButton(onClick = { viewModel.clearSyncFolder() }) { Text("Stop watching") }
                 }
             }
+
+            HorizontalDivider()
+
+            Text("Diagnostics", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "The app records what it does when applying and rotating wallpapers. " +
+                    "If a wallpaper change goes wrong, open this and share the log.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = onOpenDiagnostics) { Text("View activity log") }
         }
     }
 }

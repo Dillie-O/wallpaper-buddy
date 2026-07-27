@@ -1,7 +1,6 @@
 package dev.dillieo.wallpaperbuddy.work
 
 import android.content.Context
-import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dev.dillieo.wallpaperbuddy.WallpaperBuddyApp
@@ -24,6 +23,12 @@ class RotationWorker(
         val container = (applicationContext as WallpaperBuddyApp).container
         val settings = container.settingsRepository
         val images = container.imageRepository
+        val diagnostics = container.diagnosticsLog
+
+        // Logged on every tick, successful or not: the gap between consecutive
+        // "Rotation tick started" lines is the real-world rotation interval,
+        // which is how deferred background work (Doze, App Standby) shows up.
+        diagnostics.info(TAG, "Rotation tick started (attempt ${runAttemptCount + 1})")
 
         // Pull in any new images from the sync folder first; a sync failure
         // should never block rotation itself.
@@ -44,7 +49,10 @@ class RotationWorker(
         if (recordedId != null && recordedId > 0) {
             val liveId = container.wallpaperApplier.currentWallpaperId(config.target)
             if (liveId != recordedId) {
-                Log.w(TAG, "Wallpaper changed outside the app: expected id $recordedId, found $liveId")
+                diagnostics.warn(
+                    TAG,
+                    "Wallpaper changed outside the app: expected id $recordedId, found $liveId",
+                )
             }
         }
 
@@ -52,7 +60,10 @@ class RotationWorker(
             RotationPool.ALL -> images.getAll()
             RotationPool.FAVORITES -> images.getFavorites()
         }
-        if (pool.isEmpty()) return Result.success()
+        if (pool.isEmpty()) {
+            diagnostics.warn(TAG, "Nothing to rotate: the ${config.pool.name} pool is empty")
+            return Result.success()
+        }
 
         var remainingQueue: List<Long>? = null
         val id = when (config.order) {
@@ -86,7 +97,10 @@ class RotationWorker(
                 Result.success()
             }
             is ApplyResult.Failed -> {
-                Log.w(TAG, "Rotation tick failed for '${entity.displayName}': ${result.reason}")
+                diagnostics.warn(
+                    TAG,
+                    "Rotation tick failed for '${entity.displayName}': ${result.reason} — will retry",
+                )
                 Result.retry()
             }
         }

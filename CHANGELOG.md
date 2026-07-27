@@ -6,6 +6,24 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.1.0] - 2026-07-27
+
+### Added
+- **Diagnostics screen** (Settings → "View activity log"): the app now keeps a
+  durable record of what it does when applying, rotating, and importing
+  wallpapers, readable in-app and shareable as a text file (Drive, email, …) via
+  the system share sheet. Rotation runs in the background while the app is
+  closed and the screen is off, so a failure there previously left nothing to
+  inspect unless `adb logcat` happened to be attached at that moment.
+- Every rotation tick is logged whether or not it succeeds, so the gap between
+  consecutive "Rotation tick started" entries shows the real-world rotation
+  interval — which is how background deferral (Doze, App Standby) becomes
+  visible. App process starts are recorded too, so a reboot or a system-killed
+  process that lines up with an unexplained wallpaper change is easy to spot.
+
+The log is capped and self-trimming (oldest entries drop first), and can be
+cleared from the same screen.
+
 ## [1.0.1] - 2026-07-26
 
 ### Fixed

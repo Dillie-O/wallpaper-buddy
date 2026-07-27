@@ -12,6 +12,14 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.1.1",
+        date = "2026-07-27",
+        highlights = listOf(
+            "Wallpapers are applied first thing in a rotation, so a background tick cut short no longer skips the change",
+            "The activity log now records wallpaper state and time since boot to help track down resets to the default wallpaper",
+        ),
+    ),
+    Release(
         version = "1.1.0",
         date = "2026-07-27",
         highlights = listOf(

@@ -6,6 +6,29 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.1.1] - 2026-07-27
+
+### Fixed
+- Rotation ticks could be killed part-way through, leaving the wallpaper
+  unchanged. Diagnostics from a real overnight run showed two ticks starting and
+  producing no outcome at all — the process died mid-run, confirmed by
+  WorkManager retrying both as "attempt 2". Folder sync and the crop-suggestion
+  backfill (which decodes bitmaps) ran *before* the wallpaper was applied, and
+  one observed tick spent 10 seconds there; a kill anywhere in that window lost
+  the rotation. The wallpaper is now applied first and that housekeeping runs
+  afterwards, shrinking the vulnerable window to a second or two. Images newly
+  found by folder sync now join the pool on the next tick rather than the
+  current one.
+
+### Added (internal)
+- Each rotation tick records the system's wallpaper state up front — its ID
+  *and* whether image data actually exists. Those can disagree: a wallpaper that
+  reverts to the system default while its ID stays unchanged is exactly the case
+  being chased, and the ID alone can't see it.
+- App process starts now record time since boot, distinguishing a device reboot
+  from the system merely killing and restarting the app — which separates
+  "a reboot dropped the wallpaper" from "something dropped it while running".
+
 ## [1.1.0] - 2026-07-27
 
 ### Added

@@ -53,6 +53,25 @@ class WallpaperApplier(
     }.getOrDefault(0)
 
     /**
+     * Whether the system holds actual wallpaper *image data* for [target] —
+     * distinct from [currentWallpaperId], which only reports the system's
+     * record. The two can disagree: a wallpaper that reverted to the system
+     * default while its ID stayed unchanged would read as `false` here.
+     *
+     * Returns null when it can't be determined. Read this as a hint, not proof:
+     * `getWallpaperFile` also yields null for a live wallpaper or when the
+     * platform withholds read access, which is indistinguishable from "nothing
+     * is set". A value that is normally `true` and flips to `false` around a
+     * reset is the signal worth acting on.
+     */
+    fun hasWallpaperData(target: WallpaperTarget): Boolean? = runCatching {
+        WallpaperManager.getInstance(context)
+            .getWallpaperFile(trackingFlag(target))
+            // The descriptor is ours to close.
+            ?.use { true } ?: false
+    }.getOrNull()
+
+    /**
      * @param crop region to use; pass null to auto-fit (center-crop).
      */
     suspend fun apply(file: File, crop: NormalizedRect?, target: WallpaperTarget): ApplyResult =

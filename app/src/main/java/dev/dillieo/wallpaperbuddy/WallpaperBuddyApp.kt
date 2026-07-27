@@ -1,6 +1,7 @@
 package dev.dillieo.wallpaperbuddy
 
 import android.app.Application
+import android.os.SystemClock
 import dev.dillieo.wallpaperbuddy.data.DiagnosticsLog
 import dev.dillieo.wallpaperbuddy.data.FolderSyncRepository
 import dev.dillieo.wallpaperbuddy.data.ImageRepository
@@ -36,8 +37,21 @@ class WallpaperBuddyApp : Application() {
         CoroutineScope(Dispatchers.IO).launch {
             container.diagnosticsLog.info(
                 "App",
-                "App process started (v${BuildConfig.VERSION_NAME})",
+                "App process started (v${BuildConfig.VERSION_NAME}), " +
+                    "device booted ${formatUptime(SystemClock.elapsedRealtime())} ago",
             )
         }
+    }
+
+    /**
+     * Time since boot, so a process start that follows a *reboot* is
+     * distinguishable from one where the system merely killed and restarted us.
+     * A small value here next to an unexplained wallpaper change points at the
+     * reboot rather than at anything the app did.
+     */
+    private fun formatUptime(millis: Long): String {
+        val minutes = millis / 60_000
+        val hours = minutes / 60
+        return if (hours > 0) "${hours}h ${minutes % 60}m" else "${minutes}m"
     }
 }

@@ -3,16 +3,26 @@ package dev.dillieo.wallpaperbuddy.work
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import dev.dillieo.wallpaperbuddy.AppContainer
 import dev.dillieo.wallpaperbuddy.WallpaperBuddyApp
 import dev.dillieo.wallpaperbuddy.data.RotationOrder
 import dev.dillieo.wallpaperbuddy.data.RotationPool
+import dev.dillieo.wallpaperbuddy.data.WallpaperTarget
 import dev.dillieo.wallpaperbuddy.domain.ApplyResult
 import dev.dillieo.wallpaperbuddy.domain.RotationQueue
 
 /**
- * One rotation tick: sync the watched folder (if configured), pick the next
- * wallpaper from the shuffle queue, and apply it with its saved crop (or
- * auto-fit when none was saved).
+ * One rotation tick: pick the next wallpaper from the shuffle queue and apply
+ * it with its saved crop (or auto-fit when none was saved), then sync the
+ * watched folder and backfill crop suggestions.
+ *
+ * The wallpaper is applied **before** that housekeeping, deliberately. Rotation
+ * runs as a cold-started background process that the system can kill at any
+ * moment, and diagnostics showed ticks dying part-way through with nothing
+ * applied. Folder sync and the suggestion backfill (which decodes bitmaps) were
+ * the slow part — doing them first left a multi-second window in which a kill
+ * lost the rotation entirely. The trade-off is that images newly discovered by
+ * folder sync join the pool on the *next* tick rather than the current one.
  */
 class RotationWorker(
     appContext: Context,
@@ -21,8 +31,6 @@ class RotationWorker(
 
     override suspend fun doWork(): Result {
         val container = (applicationContext as WallpaperBuddyApp).container
-        val settings = container.settingsRepository
-        val images = container.imageRepository
         val diagnostics = container.diagnosticsLog
 
         // Logged on every tick, successful or not: the gap between consecutive
@@ -30,31 +38,24 @@ class RotationWorker(
         // which is how deferred background work (Doze, App Standby) shows up.
         diagnostics.info(TAG, "Rotation tick started (attempt ${runAttemptCount + 1})")
 
-        // Pull in any new images from the sync folder first; a sync failure
-        // should never block rotation itself.
+        val result = rotate(container)
+
+        // Housekeeping last — see the class comment. Neither step should ever
+        // fail the tick, hence runCatching on both.
         runCatching { container.folderSyncRepository.syncNow() }
-        // Backfill a few missing crop suggestions per tick (bounded so this
-        // never stalls the rotation). Runs regardless of folder-sync config.
         runCatching { container.imageRepository.ensureSuggestedCrops() }
 
-        val config = settings.currentRotationSettings()
+        return result
+    }
 
-        // Diagnostic only: if the live wallpaper ID no longer matches what we
-        // recorded on our last apply, something changed it behind our back — an
-        // interrupted system write, another app, or a wallpaper set outside this
-        // app. We re-apply this tick regardless; this just leaves a breadcrumb.
-        // getWallpaperId returns a negative number when no wallpaper of that kind
-        // is configured, so only a positive recorded ID is a meaningful baseline.
-        val recordedId = settings.getLastWallpaperId()
-        if (recordedId != null && recordedId > 0) {
-            val liveId = container.wallpaperApplier.currentWallpaperId(config.target)
-            if (liveId != recordedId) {
-                diagnostics.warn(
-                    TAG,
-                    "Wallpaper changed outside the app: expected id $recordedId, found $liveId",
-                )
-            }
-        }
+    private suspend fun rotate(container: AppContainer): Result {
+        val settings = container.settingsRepository
+        val images = container.imageRepository
+        val diagnostics = container.diagnosticsLog
+        val applier = container.wallpaperApplier
+
+        val config = settings.currentRotationSettings()
+        logWallpaperState(container, config.target)
 
         val pool = when (config.pool) {
             RotationPool.ALL -> images.getAll()
@@ -83,11 +84,13 @@ class RotationWorker(
         } ?: return Result.success()
         val entity = pool.first { it.id == id }
 
-        return when (val result = container.wallpaperApplier.apply(
-            file = images.fileFor(entity),
-            crop = entity.effectiveCrop,
-            target = config.target,
-        )) {
+        return when (
+            val result = applier.apply(
+                file = images.fileFor(entity),
+                crop = entity.effectiveCrop,
+                target = config.target,
+            )
+        ) {
             is ApplyResult.Success -> {
                 // Only advance the queue on a genuine success, so a failed tick
                 // doesn't silently consume an image that never got displayed.
@@ -103,6 +106,34 @@ class RotationWorker(
                 )
                 Result.retry()
             }
+        }
+    }
+
+    /**
+     * Records what the system believes about the wallpaper before we touch it:
+     * its ID (the system's *record*) alongside whether image data actually
+     * exists (the *content*). Those can disagree — a wallpaper that reverted to
+     * the system default while its ID stayed put is exactly the case this is
+     * here to catch.
+     */
+    private suspend fun logWallpaperState(container: AppContainer, target: WallpaperTarget) {
+        val diagnostics = container.diagnosticsLog
+        val applier = container.wallpaperApplier
+        val liveId = applier.currentWallpaperId(target)
+        val hasData = applier.hasWallpaperData(target)
+        diagnostics.info(
+            TAG,
+            "Wallpaper state: id=$liveId, imageData=${hasData ?: "unknown"}, target=${target.name}",
+        )
+
+        // getWallpaperId returns a negative number when no wallpaper of that kind
+        // is configured, so only a positive recorded ID is a meaningful baseline.
+        val recordedId = container.settingsRepository.getLastWallpaperId()
+        if (recordedId != null && recordedId > 0 && liveId != recordedId) {
+            diagnostics.warn(
+                TAG,
+                "Wallpaper changed outside the app: expected id $recordedId, found $liveId",
+            )
         }
     }
 

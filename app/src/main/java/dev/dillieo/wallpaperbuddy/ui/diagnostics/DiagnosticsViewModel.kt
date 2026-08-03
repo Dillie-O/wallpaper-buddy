@@ -6,19 +6,36 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.dillieo.wallpaperbuddy.WallpaperBuddyApp
+import dev.dillieo.wallpaperbuddy.data.LogLevel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class DiagnosticsViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val diagnostics = (application as WallpaperBuddyApp).container.diagnosticsLog
+    private val container = (application as WallpaperBuddyApp).container
+    private val diagnostics = container.diagnosticsLog
+    private val settings = container.settingsRepository
 
     private val _log = MutableStateFlow<String?>(null)
     val log: StateFlow<String?> = _log
 
+    val logLevel: StateFlow<LogLevel> = settings.logLevel
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LogLevel.DEFAULT)
+
     init {
         refresh()
+    }
+
+    fun setLogLevel(level: LogLevel) {
+        viewModelScope.launch {
+            settings.setLogLevel(level)
+            // Push straight into the logger too: this process is already running
+            // and shouldn't wait for a restart to honor the new setting.
+            diagnostics.setLevel(level)
+        }
     }
 
     fun refresh() {

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.dillieo.wallpaperbuddy.data.LogLevel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +50,7 @@ fun DiagnosticsScreen(
     viewModel: DiagnosticsViewModel = viewModel(),
 ) {
     val log by viewModel.log.collectAsState()
+    val logLevel by viewModel.logLevel.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -85,6 +88,11 @@ fun DiagnosticsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
+            )
+
+            LogLevelPicker(
+                current = logLevel,
+                onLevelChosen = { viewModel.setLogLevel(it) },
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -147,6 +155,30 @@ fun DiagnosticsScreen(
             dismissButton = {
                 TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
             },
+        )
+    }
+}
+
+@Composable
+private fun LogLevelPicker(
+    current: LogLevel,
+    onLevelChosen: (LogLevel) -> Unit,
+) {
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LogLevel.entries.forEach { level ->
+                FilterChip(
+                    selected = level == current,
+                    onClick = { onLevelChosen(level) },
+                    label = { Text(level.label) },
+                )
+            }
+        }
+        Text(
+            current.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }

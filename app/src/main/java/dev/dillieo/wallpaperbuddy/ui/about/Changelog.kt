@@ -12,6 +12,13 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.3.0",
+        date = "2026-08-03",
+        highlights = listOf(
+            "Diagnostics now has a logging level — keep it quiet day to day, turn it up to investigate",
+        ),
+    ),
+    Release(
         version = "1.2.0",
         date = "2026-08-03",
         highlights = listOf(

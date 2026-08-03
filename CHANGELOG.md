@@ -6,6 +6,22 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.3.0] - 2026-08-03
+
+### Added
+- **Logging level** on the Diagnostics screen — Errors, Warnings, or Everything —
+  so the log can stay quiet day to day and be turned up when something needs
+  investigating. Changes take effect immediately, without restarting the app.
+
+  The default is **Warnings**, not Errors. Nothing here logs at ERROR during
+  normal operation — a week of real device logs contained none at all — so
+  errors-only would produce an empty file. Warnings is the quietest setting that
+  still records the drift warnings and failed applies that flagged the
+  interrupted-wallpaper bug. **Everything** is what captures the full rotation
+  timeline, and it's the only level that can reveal a tick which started and
+  never finished, since that failure shows up as a *missing* entry rather than
+  an error. Worth switching to Everything before chasing anything intermittent.
+
 ## [1.2.0] - 2026-08-03
 
 ### Added

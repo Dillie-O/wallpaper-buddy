@@ -10,6 +10,27 @@ import java.util.Date
 import java.util.Locale
 
 /**
+ * How much [DiagnosticsLog] records. Declared quietest-first: each level also
+ * records everything above it, so [INFO] keeps all three.
+ *
+ * [DEFAULT] is [WARN] rather than [ERROR] deliberately. Nothing in this app
+ * logs at ERROR during normal operation — a week of real device logs contained
+ * none at all — so errors-only would be an empty file. WARN is the quietest
+ * setting that still records anything, and [INFO] is what captures the full
+ * rotation timeline needed to spot a tick that started and never finished.
+ */
+enum class LogLevel(val label: String, val description: String) {
+    ERROR("Errors", "Failures only"),
+    WARN("Warnings", "Failures and anomalies"),
+    INFO("Everything", "Full rotation timeline"),
+    ;
+
+    companion object {
+        val DEFAULT = WARN
+    }
+}
+
+/**
  * Append-only diagnostic log persisted to app storage.
  *
  * Rotation runs in the background while the app is closed and the screen is
@@ -34,27 +55,39 @@ class DiagnosticsLog(private val context: Context) {
     // SimpleDateFormat is not thread-safe; only touched inside the write lock.
     private val timestamp = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
 
-    fun info(tag: String, message: String) = write(Level.INFO, tag, message, null)
+    /**
+     * Entries at this verbosity and quieter are recorded; noisier ones are
+     * dropped. Held in memory because logging happens on background threads
+     * that can't wait on a DataStore read — callers load the stored preference
+     * and push it in via [setLevel] before their first entry.
+     */
+    @Volatile
+    private var level: LogLevel = LogLevel.DEFAULT
 
-    fun warn(tag: String, message: String) = write(Level.WARN, tag, message, null)
+    fun setLevel(level: LogLevel) {
+        this.level = level
+    }
+
+    fun info(tag: String, message: String) = write(LogLevel.INFO, tag, message, null)
+
+    fun warn(tag: String, message: String) = write(LogLevel.WARN, tag, message, null)
 
     fun error(tag: String, message: String, error: Throwable? = null) =
-        write(Level.ERROR, tag, message, error)
+        write(LogLevel.ERROR, tag, message, error)
 
-    private enum class Level { INFO, WARN, ERROR }
-
-    private fun write(level: Level, tag: String, message: String, error: Throwable?) {
-        when (level) {
-            Level.ERROR -> Log.e(tag, message, error)
-            Level.WARN -> Log.w(tag, message)
-            Level.INFO -> Log.i(tag, message)
+    private fun write(entry: LogLevel, tag: String, message: String, error: Throwable?) {
+        if (entry.ordinal > level.ordinal) return
+        when (entry) {
+            LogLevel.ERROR -> Log.e(tag, message, error)
+            LogLevel.WARN -> Log.w(tag, message)
+            LogLevel.INFO -> Log.i(tag, message)
         }
         synchronized(this) {
             // Never let a logging failure take down the operation being logged.
             runCatching {
                 val line = buildString {
                     append(timestamp.format(Date()))
-                    append("  ").append(level.name.padEnd(5))
+                    append("  ").append(entry.name.padEnd(5))
                     append("  ").append(tag)
                     append("  ").append(message)
                     if (error != null) append(" — ").append(error)

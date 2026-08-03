@@ -42,7 +42,19 @@ class SettingsRepository(private val context: Context) {
 
         /** System wallpaper ID as of our last successful apply; see [getLastWallpaperId]. */
         val lastWallpaperId = intPreferencesKey("last_wallpaper_id")
+
+        val logLevel = stringPreferencesKey("log_level")
     }
+
+    val logLevel: Flow<LogLevel> = context.dataStore.data.map { prefs ->
+        prefs[Keys.logLevel]?.let { runCatching { LogLevel.valueOf(it) }.getOrNull() }
+            ?: LogLevel.DEFAULT
+    }
+
+    suspend fun currentLogLevel(): LogLevel = logLevel.first()
+
+    suspend fun setLogLevel(level: LogLevel) =
+        context.dataStore.edit { it[Keys.logLevel] = level.name }
 
     val rotationSettings: Flow<RotationSettings> = context.dataStore.data.map { prefs ->
         RotationSettings(

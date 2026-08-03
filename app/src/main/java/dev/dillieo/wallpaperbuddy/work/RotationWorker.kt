@@ -33,6 +33,10 @@ class RotationWorker(
         val container = (applicationContext as WallpaperBuddyApp).container
         val diagnostics = container.diagnosticsLog
 
+        // The worker can start before the Application's own level load finishes,
+        // so read it here too rather than risk dropping this tick's entries.
+        diagnostics.setLevel(container.settingsRepository.currentLogLevel())
+
         // Logged on every tick, successful or not: the gap between consecutive
         // "Rotation tick started" lines is the real-world rotation interval,
         // which is how deferred background work (Doze, App Standby) shows up.

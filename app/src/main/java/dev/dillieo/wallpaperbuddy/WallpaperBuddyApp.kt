@@ -37,6 +37,9 @@ class WallpaperBuddyApp : Application() {
         // correlation (reboot, or the system killing and restarting us). Written
         // off the main thread — this touches disk on every cold start.
         CoroutineScope(Dispatchers.IO).launch {
+            // Apply the stored verbosity before the first entry, so a quieter
+            // setting isn't briefly ignored at every process start.
+            container.diagnosticsLog.setLevel(container.settingsRepository.currentLogLevel())
             container.diagnosticsLog.info(
                 "App",
                 "App process started (v${BuildConfig.VERSION_NAME}), " +

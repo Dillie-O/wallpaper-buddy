@@ -52,26 +52,10 @@ class WallpaperApplier(
         WallpaperManager.getInstance(context).getWallpaperId(trackingFlag(target))
     }.getOrDefault(0)
 
-    /**
-     * Whether the system holds actual wallpaper *image data* for [target] —
-     * distinct from [currentWallpaperId], which reports only the system's
-     * record. The two can disagree: a wallpaper that reverted to the system
-     * default while its ID stayed unchanged would read as "absent" here.
-     *
-     * On this project's device the call throws instead of answering, so the
-     * failure is reported with its exception type rather than a bare "unknown"
-     * — enough to confirm whether the platform is withholding read access
-     * (which needs a storage permission not worth adding for a diagnostic)
-     * before dropping this probe entirely.
-     */
-    fun describeWallpaperData(target: WallpaperTarget): String = try {
-        WallpaperManager.getInstance(context)
-            .getWallpaperFile(trackingFlag(target))
-            // The descriptor is ours to close.
-            ?.use { "present" } ?: "absent"
-    } catch (e: Exception) {
-        "unavailable (${e.javaClass.simpleName})"
-    }
+    // A probe for whether the system still holds wallpaper *image data* was
+    // tried here and removed: getWallpaperFile threw SecurityException on every
+    // read, since reading the wallpaper needs a storage permission not worth
+    // adding for a diagnostic. The wallpaper ID above remains the usable signal.
 
     /**
      * @param crop region to use; pass null to auto-fit (center-crop).

@@ -6,6 +6,33 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.2.0] - 2026-08-03
+
+### Added
+- **"Background reliability" in Settings**: a button that asks Android to exempt
+  the app from battery optimization, with the current state shown so it's clear
+  whether the exemption is active. The exemption is only ever *requested* — the
+  system prompts and you decide; nothing is granted automatically.
+
+  A week of on-device diagnostics motivated this. The rotation work was found to
+  be correctly scheduled every single time (never dropped, so not a force-stop)
+  but frequently run late — commonly 1–3 hours, occasionally 5–10, once by more
+  than a day. Worse, the app process was killed *during* five wallpaper changes;
+  each left the system's wallpaper ID advanced by one with no completed apply,
+  which is a half-written wallpaper and is what puts the system default back on
+  screen. The exemption addresses both: it stops the deferral, and an exempt app
+  is less aggressively reclaimed mid-work. It holds no wakelock and adds no work
+  — the rotation is the same brief job either way.
+- App starts record whether the exemption is in effect, so its impact on
+  rotation timing is measurable from the log rather than assumed.
+
+### Removed
+- The wallpaper image-data probe from 1.1.1. It returned `SecurityException` on
+  every read across a week — the platform withholds wallpaper read access, which
+  would need a storage permission not worth adding for a diagnostic. The
+  wallpaper ID remains the usable signal, and it was the ID that identified the
+  interrupted-apply failure above.
+
 ## [1.1.2] - 2026-07-27
 
 ### Added (internal)

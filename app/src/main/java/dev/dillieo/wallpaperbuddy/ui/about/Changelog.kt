@@ -12,6 +12,14 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.2.0",
+        date = "2026-08-03",
+        highlights = listOf(
+            "New \"Background reliability\" setting: let rotations run on time instead of being postponed for hours",
+            "Diagnostics record whether that exemption is active, so its effect is measurable",
+        ),
+    ),
+    Release(
         version = "1.1.2",
         date = "2026-07-27",
         highlights = listOf(

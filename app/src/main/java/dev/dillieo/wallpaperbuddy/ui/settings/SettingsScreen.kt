@@ -63,11 +63,18 @@ fun SettingsScreen(
 ) {
     val rotation by viewModel.rotationSettings.collectAsState()
     val syncFolderName by viewModel.syncFolderName.collectAsState()
+    val batteryExempt by viewModel.batteryExempt.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     val pickFolder = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri -> viewModel.setSyncFolder(uri) }
+
+    // The system prompt reports no result of its own, so re-read the state on
+    // return rather than assuming the user granted it.
+    val launchExemption = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { viewModel.refreshBatteryExemption() }
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
@@ -169,9 +176,25 @@ fun SettingsScreen(
 
             Text(
                 "Android limits background schedules to a 15-minute minimum, and may " +
-                    "delay a rotation slightly to save battery.",
+                    "delay a rotation to save battery.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            HorizontalDivider()
+
+            BatteryOptimizationSection(
+                exempt = batteryExempt,
+                onRequestExemption = {
+                    // Try the direct prompt, then the settings list — not every
+                    // device offers the dedicated dialog.
+                    val launched = viewModel.batteryExemptionIntents().any { intent ->
+                        runCatching { launchExemption.launch(intent) }.isSuccess
+                    }
+                    if (!launched) {
+                        viewModel.reportBatteryPromptUnavailable()
+                    }
+                },
             )
 
             HorizontalDivider()
@@ -206,6 +229,41 @@ fun SettingsScreen(
             )
             OutlinedButton(onClick = onOpenDiagnostics) { Text("View activity log") }
         }
+    }
+}
+
+@Composable
+private fun BatteryOptimizationSection(
+    exempt: Boolean,
+    onRequestExemption: () -> Unit,
+) {
+    Text("Background reliability", style = MaterialTheme.typography.titleMedium)
+    if (exempt) {
+        Text(
+            "This app is exempt from battery optimization, so scheduled rotations " +
+                "run on time.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        Text(
+            "Android is currently free to postpone this app's background work — " +
+                "rotations can run hours late, and a rotation interrupted part-way " +
+                "through can leave the default wallpaper on screen. Exempting the app " +
+                "lets the same brief job run on schedule; it doesn't keep the device " +
+                "awake or do any extra work.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = onRequestExemption) {
+            Text("Allow rotation to run on time")
+        }
+        Text(
+            "Some devices also have their own background-app limits in the system " +
+                "battery settings, separate from this.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

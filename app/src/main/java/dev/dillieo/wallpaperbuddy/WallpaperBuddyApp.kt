@@ -7,6 +7,7 @@ import dev.dillieo.wallpaperbuddy.data.FolderSyncRepository
 import dev.dillieo.wallpaperbuddy.data.ImageRepository
 import dev.dillieo.wallpaperbuddy.data.SettingsRepository
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperDatabase
+import dev.dillieo.wallpaperbuddy.domain.PowerSettings
 import dev.dillieo.wallpaperbuddy.domain.WallpaperApplier
 import dev.dillieo.wallpaperbuddy.work.RotationScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +40,10 @@ class WallpaperBuddyApp : Application() {
             container.diagnosticsLog.info(
                 "App",
                 "App process started (v${BuildConfig.VERSION_NAME}), " +
-                    "device booted ${formatUptime(SystemClock.elapsedRealtime())} ago",
+                    "device booted ${formatUptime(SystemClock.elapsedRealtime())} ago, " +
+                    // Recorded so a later log shows whether the exemption was in
+                    // effect, making its impact on rotation timing measurable.
+                    "batteryExempt=${PowerSettings.isExemptFromBatteryOptimization(this@WallpaperBuddyApp)}",
             )
             // Recorded here because this is the moment that matters: opening the
             // app after noticing a missed rotation, when we want to know what the

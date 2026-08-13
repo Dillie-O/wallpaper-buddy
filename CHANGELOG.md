@@ -6,6 +6,129 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.3.1] - 2026-08-13
+
+### Fixed
+- The startup diagnostics coroutine had no exception handler, so an unreadable
+  preferences file would have crashed the app on every process start — including
+  the ones WorkManager spawns to rotate. Diagnostics can no longer take the app
+  down; the same guard now covers the rotation worker's copy of that read.
+- The rotation-schedule diagnostic could report a retained finished work spec and
+  claim rotation was cancelled while it was actually scheduled — the exact wrong
+  conclusion the diagnostic exists to rule out. It now prefers a live spec.
+
+### Changed
+- The logging level applies to logcat as well as the in-app log, so the two never
+  disagree. Documentation corrected to match.
+- Settings no longer claims folder sync runs *before* each rotation; since 1.1.1
+  it runs after, and newly found images join the pool from the next rotation on.
+
+## [1.3.0] - 2026-08-03
+
+### Added
+- **Logging level** on the Diagnostics screen — Errors, Warnings, or Everything —
+  so the log can stay quiet day to day and be turned up when something needs
+  investigating. Changes take effect immediately, without restarting the app.
+
+  The default is **Warnings**, not Errors. Nothing here logs at ERROR during
+  normal operation — a week of real device logs contained none at all — so
+  errors-only would produce an empty file. Warnings is the quietest setting that
+  still records the drift warnings and failed applies that flagged the
+  interrupted-wallpaper bug. **Everything** is what captures the full rotation
+  timeline, and it's the only level that can reveal a tick which started and
+  never finished, since that failure shows up as a *missing* entry rather than
+  an error. Worth switching to Everything before chasing anything intermittent.
+
+## [1.2.0] - 2026-08-03
+
+### Added
+- **"Background reliability" in Settings**: a button that asks Android to exempt
+  the app from battery optimization, with the current state shown so it's clear
+  whether the exemption is active. The exemption is only ever *requested* — the
+  system prompts and you decide; nothing is granted automatically.
+
+  A week of on-device diagnostics motivated this. The rotation work was found to
+  be correctly scheduled every single time (never dropped, so not a force-stop)
+  but frequently run late — commonly 1–3 hours, occasionally 5–10, once by more
+  than a day. Worse, the app process was killed *during* five wallpaper changes;
+  each left the system's wallpaper ID advanced by one with no completed apply,
+  which is a half-written wallpaper and is what puts the system default back on
+  screen. The exemption addresses both: it stops the deferral, and an exempt app
+  is less aggressively reclaimed mid-work. It holds no wakelock and adds no work
+  — the rotation is the same brief job either way.
+- App starts record whether the exemption is in effect, so its impact on
+  rotation timing is measurable from the log rather than assumed.
+
+### Removed
+- The wallpaper image-data probe from 1.1.1. It returned `SecurityException` on
+  every read across a week — the platform withholds wallpaper read access, which
+  would need a storage permission not worth adding for a diagnostic. The
+  wallpaper ID remains the usable signal, and it was the ID that identified the
+  interrupted-apply failure above.
+
+## [1.1.2] - 2026-07-27
+
+### Added (internal)
+- App starts now record WorkManager's own view of the rotation schedule: its
+  state, attempts so far, and when the system next intends to run it (including
+  how overdue that target already is). This is the only window into the failure
+  mode observed on-device where a rotation never runs at all — no app process,
+  no worker, yet the attempt count advances — and it separates work the system
+  is merely deferring (still enqueued, next-run time sliding) from work dropped
+  outright, which is what an OEM force-stop does until the app is next launched.
+- The wallpaper image-data probe added in 1.1.1 reports its exception type
+  instead of a bare "unknown". It returned "unknown" on every read, which meant
+  only that the call threw; naming the exception confirms whether the platform
+  is withholding read access before the probe is dropped.
+
+### Notes
+- Boot-time logging from 1.1.1 did its job: three readings across the
+  investigation window showed a single continuous uptime session, ruling out a
+  reboot as the cause of wallpapers reverting to the system default.
+- Rotation does not accumulate missed runs. A deferred tick happens once, late —
+  waking the device after a long idle applies one wallpaper, not a backlog.
+
+## [1.1.1] - 2026-07-27
+
+### Fixed
+- Rotation ticks could be killed part-way through, leaving the wallpaper
+  unchanged. Diagnostics from a real overnight run showed two ticks starting and
+  producing no outcome at all — the process died mid-run, confirmed by
+  WorkManager retrying both as "attempt 2". Folder sync and the crop-suggestion
+  backfill (which decodes bitmaps) ran *before* the wallpaper was applied, and
+  one observed tick spent 10 seconds there; a kill anywhere in that window lost
+  the rotation. The wallpaper is now applied first and that housekeeping runs
+  afterwards, shrinking the vulnerable window to a second or two. Images newly
+  found by folder sync now join the pool on the next tick rather than the
+  current one.
+
+### Added (internal)
+- Each rotation tick records the system's wallpaper state up front — its ID
+  *and* whether image data actually exists. Those can disagree: a wallpaper that
+  reverts to the system default while its ID stays unchanged is exactly the case
+  being chased, and the ID alone can't see it.
+- App process starts now record time since boot, distinguishing a device reboot
+  from the system merely killing and restarting the app — which separates
+  "a reboot dropped the wallpaper" from "something dropped it while running".
+
+## [1.1.0] - 2026-07-27
+
+### Added
+- **Diagnostics screen** (Settings → "View activity log"): the app now keeps a
+  durable record of what it does when applying, rotating, and importing
+  wallpapers, readable in-app and shareable as a text file (Drive, email, …) via
+  the system share sheet. Rotation runs in the background while the app is
+  closed and the screen is off, so a failure there previously left nothing to
+  inspect unless `adb logcat` happened to be attached at that moment.
+- Every rotation tick is logged whether or not it succeeds, so the gap between
+  consecutive "Rotation tick started" entries shows the real-world rotation
+  interval — which is how background deferral (Doze, App Standby) becomes
+  visible. App process starts are recorded too, so a reboot or a system-killed
+  process that lines up with an unexplained wallpaper change is easy to spot.
+
+The log is capped and self-trimming (oldest entries drop first), and can be
+cleared from the same screen.
+
 ## [1.0.1] - 2026-07-26
 
 ### Fixed

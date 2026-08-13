@@ -10,7 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
-import android.util.Log
+import dev.dillieo.wallpaperbuddy.data.DiagnosticsLog
 import dev.dillieo.wallpaperbuddy.data.WallpaperTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,6 +38,7 @@ sealed interface ApplyResult {
  */
 class WallpaperApplier(
     private val context: Context,
+    private val diagnostics: DiagnosticsLog,
     private val recordWallpaperId: suspend (Int) -> Unit = {},
 ) {
 
@@ -51,6 +52,11 @@ class WallpaperApplier(
         WallpaperManager.getInstance(context).getWallpaperId(trackingFlag(target))
     }.getOrDefault(0)
 
+    // A probe for whether the system still holds wallpaper *image data* was
+    // tried here and removed: getWallpaperFile threw SecurityException on every
+    // read, since reading the wallpaper needs a storage permission not worth
+    // adding for a diagnostic. The wallpaper ID above remains the usable signal.
+
     /**
      * @param crop region to use; pass null to auto-fit (center-crop).
      */
@@ -61,7 +67,7 @@ class WallpaperApplier(
                     // Distinguish a vanished file from an undecodable one — the
                     // former means the library and disk have drifted apart.
                     val reason = if (file.exists()) "could not decode" else "file is missing"
-                    Log.w(TAG, "Cannot render ${file.name}: $reason")
+                    diagnostics.warn(TAG, "Cannot render ${file.name}: $reason")
                     return@withContext ApplyResult.Failed(reason)
                 }
                 val manager = WallpaperManager.getInstance(context)
@@ -76,14 +82,15 @@ class WallpaperApplier(
                 // store the wallpaper. Treating that as success would advance the
                 // rotation queue past an image that never actually appeared.
                 if (id == 0) {
-                    Log.w(TAG, "setBitmap reported failure (id 0) for ${file.name}")
+                    diagnostics.warn(TAG, "setBitmap reported failure (id 0) for ${file.name}")
                     return@withContext ApplyResult.Failed("setBitmap returned 0")
                 }
                 val trackedId = currentWallpaperId(target)
                 recordWallpaperId(trackedId)
+                diagnostics.info(TAG, "Applied ${file.name} to ${target.name} (wallpaper id $trackedId)")
                 ApplyResult.Success(trackedId)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to apply wallpaper from ${file.name}", e)
+                diagnostics.error(TAG, "Failed to apply wallpaper from ${file.name}", e)
                 ApplyResult.Failed(e.toString())
             }
         }

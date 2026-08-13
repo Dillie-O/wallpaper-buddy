@@ -1,6 +1,7 @@
 package dev.dillieo.wallpaperbuddy.ui.settings
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +10,7 @@ import dev.dillieo.wallpaperbuddy.data.RotationOrder
 import dev.dillieo.wallpaperbuddy.data.RotationPool
 import dev.dillieo.wallpaperbuddy.data.RotationSettings
 import dev.dillieo.wallpaperbuddy.data.WallpaperTarget
+import dev.dillieo.wallpaperbuddy.domain.PowerSettings
 import dev.dillieo.wallpaperbuddy.work.RotationScheduler
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,8 +35,34 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _messages = MutableSharedFlow<String>()
     val messages: SharedFlow<String> = _messages
 
+    /** True once Android has been asked to stop throttling this app's background work. */
+    private val _batteryExempt = MutableStateFlow(false)
+    val batteryExempt: StateFlow<Boolean> = _batteryExempt
+
     init {
         viewModelScope.launch { _syncFolderName.value = folderSync.folderName() }
+        refreshBatteryExemption()
+    }
+
+    /** Re-read after returning from the system prompt, which reports no result. */
+    fun refreshBatteryExemption() {
+        _batteryExempt.value = PowerSettings.isExemptFromBatteryOptimization(getApplication())
+    }
+
+    /**
+     * Intents for the exemption prompt, most direct first. The dedicated prompt
+     * isn't guaranteed to exist on every device, so the plain settings list is
+     * offered as a fallback rather than leaving the button doing nothing.
+     */
+    fun batteryExemptionIntents(): List<Intent> = listOf(
+        PowerSettings.requestExemptionIntent(getApplication()),
+        PowerSettings.settingsListIntent(),
+    )
+
+    fun reportBatteryPromptUnavailable() {
+        viewModelScope.launch {
+            _messages.emit("Couldn't open battery settings on this device")
+        }
     }
 
     fun setRotationEnabled(enabled: Boolean) {

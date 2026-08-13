@@ -12,6 +12,51 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.3.1",
+        date = "2026-08-13",
+        highlights = listOf(
+            "Fixed a startup crash that unreadable settings could have caused, which would have stopped rotation entirely",
+        ),
+    ),
+    Release(
+        version = "1.3.0",
+        date = "2026-08-03",
+        highlights = listOf(
+            "Diagnostics now has a logging level — keep it quiet day to day, turn it up to investigate",
+        ),
+    ),
+    Release(
+        version = "1.2.0",
+        date = "2026-08-03",
+        highlights = listOf(
+            "New \"Background reliability\" setting: let rotations run on time instead of being postponed for hours",
+            "Diagnostics record whether that exemption is active, so its effect is measurable",
+        ),
+    ),
+    Release(
+        version = "1.1.2",
+        date = "2026-07-27",
+        highlights = listOf(
+            "The activity log now records when the system next plans to rotate, and how overdue it is",
+        ),
+    ),
+    Release(
+        version = "1.1.1",
+        date = "2026-07-27",
+        highlights = listOf(
+            "Wallpapers are applied first thing in a rotation, so a background tick cut short no longer skips the change",
+            "The activity log now records wallpaper state and time since boot to help track down resets to the default wallpaper",
+        ),
+    ),
+    Release(
+        version = "1.1.0",
+        date = "2026-07-27",
+        highlights = listOf(
+            "New Diagnostics screen in Settings: see what the app did when applying or rotating a wallpaper",
+            "Share the activity log to Drive, email, or anywhere else when something goes wrong",
+        ),
+    ),
+    Release(
         version = "1.0.1",
         date = "2026-07-26",
         highlights = listOf(

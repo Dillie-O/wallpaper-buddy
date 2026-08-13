@@ -3,7 +3,6 @@ package dev.dillieo.wallpaperbuddy.data
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.util.Log
 import dev.dillieo.wallpaperbuddy.data.db.DeletedImport
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperDao
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperEntity
@@ -41,6 +40,7 @@ data class ImportSummary(val imported: Int, val duplicates: Int, val failed: Int
 class ImageRepository(
     private val context: Context,
     private val dao: WallpaperDao,
+    private val diagnostics: DiagnosticsLog,
 ) {
     private val wallpaperDir: File
         get() = File(context.filesDir, "wallpapers").apply { mkdirs() }
@@ -131,7 +131,7 @@ class ImageRepository(
             runCatching { computeAndCacheSuggestedCrop(id, file, opts.outWidth, opts.outHeight) }
             ImportOutcome.IMPORTED
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to import '$displayName'", e)
+            diagnostics.error(TAG, "Failed to import '$displayName'", e)
             file.delete()
             ImportOutcome.FAILED
         }

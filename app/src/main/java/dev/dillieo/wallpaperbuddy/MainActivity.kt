@@ -11,6 +11,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.dillieo.wallpaperbuddy.ui.about.AboutScreen
+import dev.dillieo.wallpaperbuddy.ui.diagnostics.DiagnosticsScreen
 import dev.dillieo.wallpaperbuddy.ui.editor.EditorScreen
 import dev.dillieo.wallpaperbuddy.ui.library.LibraryScreen
 import dev.dillieo.wallpaperbuddy.ui.settings.SettingsScreen
@@ -60,7 +61,13 @@ private fun WallpaperBuddyNavHost() {
             )
         }
         composable("settings") {
-            SettingsScreen(onBack = { navController.popBackStack() })
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenDiagnostics = { navController.navigate("diagnostics") },
+            )
+        }
+        composable("diagnostics") {
+            DiagnosticsScreen(onBack = { navController.popBackStack() })
         }
         composable("about") {
             AboutScreen(onBack = { navController.popBackStack() })

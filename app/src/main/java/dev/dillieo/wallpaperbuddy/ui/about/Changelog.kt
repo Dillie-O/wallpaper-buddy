@@ -12,6 +12,13 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.3.1",
+        date = "2026-08-13",
+        highlights = listOf(
+            "Fixed a startup crash that unreadable settings could have caused, which would have stopped rotation entirely",
+        ),
+    ),
+    Release(
         version = "1.3.0",
         date = "2026-08-03",
         highlights = listOf(

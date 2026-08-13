@@ -202,7 +202,8 @@ fun SettingsScreen(
             Text("Folder sync", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Watch a folder on this device and automatically import new images " +
-                    "into your library (checked on demand and before each rotation).",
+                    "into your library (checked on demand, and after each rotation — " +
+                    "new images join the pool from the next rotation on).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

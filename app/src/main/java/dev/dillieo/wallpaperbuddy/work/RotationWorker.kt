@@ -35,7 +35,8 @@ class RotationWorker(
 
         // The worker can start before the Application's own level load finishes,
         // so read it here too rather than risk dropping this tick's entries.
-        diagnostics.setLevel(container.settingsRepository.currentLogLevel())
+        // Guarded: an unreadable preferences file must not fail the rotation.
+        runCatching { diagnostics.setLevel(container.settingsRepository.currentLogLevel()) }
 
         // Logged on every tick, successful or not: the gap between consecutive
         // "Rotation tick started" lines is the real-world rotation interval,
@@ -114,11 +115,11 @@ class RotationWorker(
     }
 
     /**
-     * Records what the system believes about the wallpaper before we touch it:
-     * its ID (the system's *record*) alongside whether image data actually
-     * exists (the *content*). Those can disagree — a wallpaper that reverted to
-     * the system default while its ID stayed put is exactly the case this is
-     * here to catch.
+     * Records the system's wallpaper ID before we touch it, and warns when it
+     * differs from the one stored at our last apply. A mismatch means something
+     * changed the wallpaper behind our back — most often our own process being
+     * killed mid-`setBitmap`, which registers a new ID without finishing the
+     * image and is what leaves the system default on screen.
      */
     private suspend fun logWallpaperState(container: AppContainer, target: WallpaperTarget) {
         val diagnostics = container.diagnosticsLog

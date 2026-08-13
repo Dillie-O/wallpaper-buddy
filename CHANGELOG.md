@@ -6,6 +6,23 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.3.1] - 2026-08-13
+
+### Fixed
+- The startup diagnostics coroutine had no exception handler, so an unreadable
+  preferences file would have crashed the app on every process start — including
+  the ones WorkManager spawns to rotate. Diagnostics can no longer take the app
+  down; the same guard now covers the rotation worker's copy of that read.
+- The rotation-schedule diagnostic could report a retained finished work spec and
+  claim rotation was cancelled while it was actually scheduled — the exact wrong
+  conclusion the diagnostic exists to rule out. It now prefers a live spec.
+
+### Changed
+- The logging level applies to logcat as well as the in-app log, so the two never
+  disagree. Documentation corrected to match.
+- Settings no longer claims folder sync runs *before* each rotation; since 1.1.1
+  it runs after, and newly found images join the pool from the next rotation on.
+
 ## [1.3.0] - 2026-08-03
 
 ### Added

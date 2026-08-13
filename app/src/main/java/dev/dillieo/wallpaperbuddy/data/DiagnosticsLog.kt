@@ -39,9 +39,11 @@ enum class LogLevel(val label: String, val description: String) {
  * a durable record that survives process death and reboots, readable from
  * Settings and shareable as a text file.
  *
- * Everything written here is mirrored to logcat as well. Writes are
- * synchronized because rotation ticks, folder sync, and the UI can all append
- * concurrently.
+ * Entries that pass the current [LogLevel] are mirrored to logcat as well, so
+ * `adb logcat` and the in-app log always agree — the level means one thing
+ * rather than filtering the two sinks differently. Turn it up to [LogLevel.INFO]
+ * before chasing anything intermittent. Writes are synchronized because rotation
+ * ticks, folder sync, and the UI can all append concurrently.
  */
 class DiagnosticsLog(private val context: Context) {
 

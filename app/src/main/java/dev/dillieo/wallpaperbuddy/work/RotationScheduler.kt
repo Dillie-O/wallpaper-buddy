@@ -52,10 +52,15 @@ object RotationScheduler {
      * which is what an OEM force-stop does until the app is launched again.
      */
     suspend fun describeSchedule(context: Context): String = runCatching {
-        val info = WorkManager.getInstance(context)
+        val infos = WorkManager.getInstance(context)
             .getWorkInfosForUniqueWorkFlow(PERIODIC_WORK_NAME)
             .first()
-            .firstOrNull()
+        // Prefer a live spec: WorkManager retains finished ones under the same
+        // unique name, and reporting a leftover CANCELLED entry would suggest
+        // rotation is dead when it is actually scheduled — precisely the wrong
+        // conclusion this diagnostic exists to rule out.
+        val info = infos.firstOrNull { !it.state.isFinished }
+            ?: infos.firstOrNull()
             ?: return@runCatching "no rotation work scheduled"
 
         val next = info.nextScheduleTimeMillis

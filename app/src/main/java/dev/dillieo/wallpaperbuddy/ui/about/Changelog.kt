@@ -12,6 +12,16 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.4.0",
+        date = "2026-09-14",
+        highlights = listOf(
+            "Opening the app or restarting the device now runs a rotation that Android had postponed, instead of leaving the same wallpaper up for days",
+            "A rotation that came due while the device was switched off runs at boot",
+            "Rotation that was switched on but had lost its schedule entirely is now detected and restarted",
+            "The activity log records how overdue each rotation was, so the real interval is visible",
+        ),
+    ),
+    Release(
         version = "1.3.1",
         date = "2026-08-13",
         highlights = listOf(

@@ -43,6 +43,9 @@ class SettingsRepository(private val context: Context) {
         /** System wallpaper ID as of our last successful apply; see [getLastWallpaperId]. */
         val lastWallpaperId = intPreferencesKey("last_wallpaper_id")
 
+        /** When rotation last applied a wallpaper; see [getLastRotationAt]. */
+        val lastRotationAt = longPreferencesKey("last_rotation_at")
+
         val logLevel = stringPreferencesKey("log_level")
     }
 
@@ -113,4 +116,21 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setLastWallpaperId(id: Int) =
         context.dataStore.edit { it[Keys.lastWallpaperId] = id }
+
+    /**
+     * When rotation last actually applied a wallpaper, or null if it hasn't
+     * since this was recorded. The baseline
+     * [dev.dillieo.wallpaperbuddy.work.RotationCatchUp] measures against to
+     * decide whether the system has skipped a rotation.
+     *
+     * Wall-clock rather than [android.os.SystemClock.elapsedRealtime] because
+     * it is compared across process deaths and reboots, which reset uptime.
+     * That makes it sensitive to clock changes, so readers treat a timestamp in
+     * the future as no baseline at all.
+     */
+    suspend fun getLastRotationAt(): Long? =
+        context.dataStore.data.map { it[Keys.lastRotationAt] }.first()
+
+    suspend fun setLastRotationAt(millis: Long) =
+        context.dataStore.edit { it[Keys.lastRotationAt] = millis }
 }

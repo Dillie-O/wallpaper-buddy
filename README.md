@@ -24,7 +24,9 @@ phone (Android 8.0+).
 - **Rotation** — shuffle (no repeats until the whole pool has been shown) or
   cycle in order through your library (or favorites only), every 15 minutes
   to 24 hours, applied to home/lock/both. "Next wallpaper now" button
-  included.
+  included. Android can postpone a background schedule for hours or days, so
+  opening the app or rebooting also runs any rotation that came due while it
+  was deferred.
 - **Folder sync** — optionally watch a folder (e.g. `Download/wallpapers`);
   new images are imported automatically before each rotation or on demand.
   Images you deleted from the library stay deleted — sync won't re-add them.

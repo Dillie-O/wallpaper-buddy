@@ -5,6 +5,9 @@
     <!-- Lets Settings offer the system's battery-optimization exemption prompt.
          Requested on demand from the Settings screen, never automatically. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Lets a rotation that came due while the device was off run at boot,
+         instead of waiting out a fresh full interval. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".WallpaperBuddyApp"
@@ -21,6 +24,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Catches up a rotation missed while the device was off. Exported
+             because BOOT_COMPLETED is a protected system broadcast — only the
+             system can send it, so this doesn't widen the app's surface. -->
+        <receiver
+            android:name=".work.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Grants read access to the diagnostics log so it can be shared out
              (Drive, email, …) without exposing app-private storage broadly. -->

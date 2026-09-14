@@ -6,6 +6,36 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [1.4.0] - 2026-09-14
+
+### Added
+- **Rotation catch-up.** Opening the app, or restarting the device, now checks
+  whether a rotation is overdue and runs one immediately if it is.
+
+  Twelve days of device logs against a configured 1-hour interval produced 50
+  rotations where about 294 were due — a median gap of 1.9 hours, with two
+  stalls of 4.7 and 2.4 days. Throughout those stalls the job sat `ENQUEUED`
+  with its next-run time frozen in the past: Android was deferring it, not
+  dropping it, and a battery-optimization exemption (active the whole time) made
+  no difference. Every stall ended within two seconds of the app process
+  starting, because launching the app is what makes the system willing to run
+  deferred work again. That recovery was accidental; it is now deliberate.
+
+  This bounds how long a stall can go unnoticed. It does **not** change the
+  cadence between launches — that is still whatever App Standby allows, and
+  holding a true interval needs an exact alarm.
+- A rotation that came due while the device was switched off now runs at boot,
+  instead of waiting out a fresh full interval.
+- Rotation that is switched on but has no schedule registered at all — what an
+  OEM force-stop leaves behind — is detected and re-registered on app open or
+  boot. Nothing recovered from that state on its own before.
+
+### Changed
+- The activity log records every catch-up check: whether rotation was on track,
+  and by how much it was overdue when it wasn't. The gap between the configured
+  interval and the real one is now visible in the log itself, rather than having
+  to be worked out from the spacing between entries.
+
 ## [1.3.1] - 2026-08-13
 
 ### Fixed

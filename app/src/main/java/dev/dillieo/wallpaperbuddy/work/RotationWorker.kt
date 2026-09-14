@@ -101,6 +101,10 @@ class RotationWorker(
                 // doesn't silently consume an image that never got displayed.
                 remainingQueue?.let { settings.setShuffleQueue(RotationQueue.encode(it)) }
                 settings.setLastAppliedId(id)
+                // Stamped here for the same reason as the queue above: this is
+                // the baseline RotationCatchUp measures the interval against,
+                // and a tick that applied nothing must not count as a rotation.
+                settings.setLastRotationAt(System.currentTimeMillis())
                 images.markApplied(id)
                 Result.success()
             }

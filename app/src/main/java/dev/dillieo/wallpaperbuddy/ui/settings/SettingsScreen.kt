@@ -176,7 +176,8 @@ fun SettingsScreen(
 
             Text(
                 "Android limits background schedules to a 15-minute minimum, and may " +
-                    "delay a rotation to save battery.",
+                    "delay a rotation to save battery. Opening the app or restarting " +
+                    "the device runs any rotation that was postponed.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

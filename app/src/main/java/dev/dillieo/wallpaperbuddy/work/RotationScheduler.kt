@@ -42,6 +42,25 @@ object RotationScheduler {
     }
 
     /**
+     * Whether a live (unfinished) periodic rotation spec exists.
+     *
+     * This is the structured half of what [describeSchedule] reports in prose:
+     * it separates work the system is merely deferring — still enqueued, just
+     * not running — from work that was dropped outright, which is what an OEM
+     * force-stop does and which nothing recovers from on its own.
+     *
+     * Errs towards true. If WorkManager can't be queried we assume the schedule
+     * is intact, because re-enqueueing on a failed read would cancel and
+     * replace a perfectly good schedule on a guess.
+     */
+    suspend fun hasLiveWork(context: Context): Boolean = runCatching {
+        WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWorkFlow(PERIODIC_WORK_NAME)
+            .first()
+            .any { !it.state.isFinished }
+    }.getOrElse { true }
+
+    /**
      * WorkManager's own view of the rotation schedule, for diagnostics: whether
      * the work is still enqueued and when the system next intends to run it.
      *

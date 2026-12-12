@@ -31,15 +31,35 @@ phone (Android 8.0+).
   new images are imported automatically before each rotation or on demand.
   Images you deleted from the library stay deleted — sync won't re-add them.
 
-## Building
+## Download
+
+Grab the newest APK from the
+[Releases page](https://github.com/Dillie-O/wallpaper-buddy/releases/latest),
+open it on your Android device, and allow installs from that source when
+Android asks. It's free, with no ads or tracking.
+
+- **`vX.Y.Z`** — stable releases. Each one installs in place over the last,
+  and its notes list the signing certificate's SHA-256 fingerprint so you can
+  check the download came from this repo.
+- **`latest-debug`** — a rolling prerelease with the newest development
+  build, refreshed on every push to `main` or a `feature/` branch. Signed
+  with the same key, so it installs over a stable build and back again.
+
+Builds from a fork, or from your own machine, are signed with a different
+key, so Android won't install one over the other. Uninstall first to switch.
+
+## Building your own copy
+
+Fork or clone the repo, then:
 
 ```
 ./gradlew assembleDebug
 ```
 
-The debug APK lands in `app/build/outputs/apk/debug/`. Every push also builds
-it on GitHub Actions — grab the `wallpaper-buddy-debug-apk` artifact from the
-workflow run and sideload it.
+No keys or setup are needed: without a release key, every build is signed
+with the standard Android debug key on your machine. The APK lands in
+`app/build/outputs/apk/debug/`. Every push also builds it on GitHub Actions
+in your fork; grab the `wallpaper-buddy-debug-apk` artifact from the run.
 
 Unit tests (crop math, rotation shuffle, editor transforms):
 
@@ -47,19 +67,51 @@ Unit tests (crop math, rotation shuffle, editor transforms):
 ./gradlew testDebugUnitTest
 ```
 
-## Releases
+### Signing with your own key (optional)
 
-Two download channels, both signed with the shared keystore so any build
-installs in place over any other:
+To get builds that update in place over each other, make your own release
+key. Keep it, and its passwords, out of the repo; `*.keystore`, `*.jks` and
+`key.properties` are already ignored by git.
 
-- **`latest-debug`** — a rolling prerelease refreshed on every branch push;
-  the newest development build, always at the same URL. Good for trying
-  in-progress work.
-- **`vX.Y.Z`** — immutable stable releases, cut automatically when a change
-  merges to `main`, tagged with the app's `versionName`. To cut a new stable
-  build, bump `versionCode`/`versionName` in `app/build.gradle.kts` and merge;
-  a merge that doesn't change the version re-runs cleanly without creating a
-  duplicate release.
+```
+keytool -genkeypair -v -keystore wallpaper-buddy-release.keystore \
+  -alias wallpaperbuddy -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Back the keystore and its passwords up somewhere safe. If you lose the key,
+installed copies can't be updated; you'd have to uninstall and start over.
+
+**Local builds:** create `key.properties` in the repo root:
+
+```
+storeFile=/full/path/to/wallpaper-buddy-release.keystore
+storePassword=…
+keyAlias=wallpaperbuddy
+keyPassword=…
+```
+
+**GitHub Actions:** add four repository secrets (Settings → Secrets and
+variables → Actions):
+
+| Secret | Value |
+| --- | --- |
+| `RELEASE_KEYSTORE_BASE64` | output of `base64 -w0 wallpaper-buddy-release.keystore` (macOS: `base64 -i wallpaper-buddy-release.keystore`) |
+| `RELEASE_STORE_PASSWORD` | the keystore password |
+| `RELEASE_KEY_ALIAS` | `wallpaperbuddy` (or the alias you chose) |
+| `RELEASE_KEY_PASSWORD` | the key password |
+
+With those set, CI signs both debug and release builds with your key and
+publishes releases. Without them, CI still builds and tests with the debug
+key and publishes nothing.
+
+### Cutting a release
+
+Bump `versionCode`/`versionName` in `app/build.gradle.kts` and merge to
+`main`. CI tags it `vX.Y.Z` and attaches the signed APK. A merge that doesn't
+change the version re-runs cleanly without a duplicate release. In the
+upstream repo, a missing signing secret fails the release instead of
+publishing a debug-signed build. In a fork, change the repository name in
+the "Require release signing" step if you want the same safeguard.
 
 ## Tech
 

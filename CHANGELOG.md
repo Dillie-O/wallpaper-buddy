@@ -6,6 +6,15 @@ versions follow semantic-versioning spirit (minor = features, patch = fixes
 and small additions). The same history is shown in-app on the About screen
 (`ui/about/Changelog.kt` — update both when releasing).
 
+## [Unreleased]
+
+### Changed
+- **Release signing moved out of the repo.** The committed shared keystore is
+  gone. Release builds now sign with a key from GitHub Actions secrets or an
+  untracked `key.properties`, and fall back to the debug key when neither is
+  set, so forks build with no setup. Builds signed with the new key can't
+  install over ones signed with the old shared key: uninstall once to switch.
+
 ## [1.4.0] - 2026-09-14
 
 ### Added

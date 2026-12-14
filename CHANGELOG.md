@@ -13,9 +13,9 @@ and small additions). The same history is shown in-app on the About screen
   that opens ko-fi.com/dillieo (one-time or monthly). Optional; nothing in the
   app is gated by it.
 - **Sample wallpapers.** An empty library offers "Try the sample wallpapers",
-  which imports the public domain images bundled in `app/src/main/assets/samples`
-  so a new install can try auto-fit and the smart crop right away. Sources and
-  licenses are listed in `SAMPLES.md`.
+  which imports four photos from Unsplash (Mount Rainier, a waterfall, the
+  Andromeda galaxy and a nebula) so a new install can try auto-fit and the
+  smart crop right away. Credits are on the About screen and in `SAMPLES.md`.
 
 ### Changed
 - **Release signing moved out of the repo.** The committed shared keystore is

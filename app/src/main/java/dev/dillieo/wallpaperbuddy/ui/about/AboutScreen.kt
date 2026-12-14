@@ -90,6 +90,18 @@ fun AboutScreen(onBack: () -> Unit) {
                 ReleaseCard(release)
             }
             item {
+                Text(
+                    "Sample wallpapers by Brianna Parks, Robert Lukeman, Guillermo Ferla " +
+                        "and Aldebaran S on Unsplash.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                )
+            }
+            item {
                 MadeByFooter()
             }
         }

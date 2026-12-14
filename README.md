@@ -5,15 +5,21 @@ images and finds the best slice of each one for your Android screen, then
 rotates through your collection on a schedule. It's free, with no ads and no
 tracking.
 
-<!-- DRAFT: Sean, this story is my guess from the project history. Rewrite it in your own words. -->
 ## Why it exists
 
-I collect wide desktop wallpapers, lots of anime art and landscapes, and
-wanted them on my Lenovo Tab M9. Android's own crop just grabs the middle of
-the picture, which usually cuts off the part I liked. So I built a little app
-to frame them properly, on my train commute, a few stops at a time. It
-started as a tool for one tablet and grew into something I think other
-people can use too.
+I collect wide desktop wallpapers, lots of anime art, and wanted them on my
+Lenovo Tab M9. Android's own crop just grabs the middle of the picture, which
+usually cuts off the part I liked. So I went looking for an app to fix that.
+
+What I found were "free" wallpaper apps: ads at every turn, the good stuff
+behind a paywall, no way to crop, and generally more hassle than the
+wallpapers were worth. So I built the one I wanted instead. Wallpaper Buddy
+is free, with no ads, no paywall and no tracking, and cropping is the whole
+point.
+
+It was also just fun: another train hacking project, built on my commute a
+few stops at a time. It started as a tool for one tablet and grew into
+something I think other people can use too.
 
 ## What it does
 

@@ -26,11 +26,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.dillieo.wallpaperbuddy.BuildConfig
 import dev.dillieo.wallpaperbuddy.R
@@ -71,18 +74,53 @@ fun AboutScreen(onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = 8.dp),
                     )
-                    Text(
-                        "What's new",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
                 }
+            }
+            item {
+                NoteFromSean()
+            }
+            item {
+                Text(
+                    "What's new",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
             items(releases) { release ->
                 ReleaseCard(release)
             }
             item {
                 MadeByFooter()
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteFromSean() {
+    val context = LocalContext.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("A note from Sean", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Hi, I'm Sean. I build these apps on my own to help me and hopefully " +
+                    "others too. I like to keep them free with no ads to keep things " +
+                    "simple. If this one helps you, consider buying me a coffee on Ko-fi. " +
+                    "If you'd like to help more steadily, a small monthly gift lets me keep " +
+                    "improving it and building new things.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            FilledTonalButton(
+                onClick = { openSupportPage(context) },
+                modifier = Modifier.padding(top = 12.dp),
+            ) {
+                Icon(Icons.Default.Favorite, contentDescription = null)
+                Text("Support my work", modifier = Modifier.padding(start = 8.dp))
             }
         }
     }

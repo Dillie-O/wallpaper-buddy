@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.dillieo.wallpaperbuddy.WallpaperBuddyApp
+import dev.dillieo.wallpaperbuddy.data.ImportSummary
 import dev.dillieo.wallpaperbuddy.data.WallpaperTarget
 import dev.dillieo.wallpaperbuddy.data.db.WallpaperEntity
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -37,24 +38,33 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun fileFor(entity: WallpaperEntity): File = images.fileFor(entity)
 
+    /** True when this build ships sample wallpapers to try. */
+    val hasSamples: Boolean = images.sampleAssetNames().isNotEmpty()
+
     fun import(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        viewModelScope.launch {
-            val summary = images.importUris(uris)
-            val parts = buildList {
-                if (summary.imported > 0) {
-                    add("Imported ${summary.imported} image${if (summary.imported == 1) "" else "s"}")
-                }
-                if (summary.duplicates > 0) {
-                    add("skipped ${summary.duplicates} duplicate${if (summary.duplicates == 1) "" else "s"}")
-                }
-                if (summary.failed > 0) add("${summary.failed} failed")
+        viewModelScope.launch { report(images.importUris(uris)) }
+    }
+
+    /** Add the bundled sample wallpapers to the library. */
+    fun importSamples() {
+        viewModelScope.launch { report(images.importSamples()) }
+    }
+
+    private suspend fun report(summary: ImportSummary) {
+        val parts = buildList {
+            if (summary.imported > 0) {
+                add("Imported ${summary.imported} image${if (summary.imported == 1) "" else "s"}")
             }
-            _messages.emit(
-                if (parts.isEmpty()) "Couldn't import those images"
-                else parts.joinToString(", ")
-            )
+            if (summary.duplicates > 0) {
+                add("skipped ${summary.duplicates} duplicate${if (summary.duplicates == 1) "" else "s"}")
+            }
+            if (summary.failed > 0) add("${summary.failed} failed")
         }
+        _messages.emit(
+            if (parts.isEmpty()) "Couldn't import those images"
+            else parts.joinToString(", ")
+        )
     }
 
     /** Start watching a folder and pull its images in right away. */

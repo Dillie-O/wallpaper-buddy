@@ -171,6 +171,12 @@ fun LibraryScreen(
                     onClick = { pickFolder.launch(null) },
                     modifier = Modifier.padding(top = 8.dp),
                 ) { Text("Watch a folder") }
+                if (viewModel.hasSamples) {
+                    TextButton(
+                        onClick = { viewModel.importSamples() },
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) { Text("Try the sample wallpapers") }
+                }
             }
         } else {
             LazyVerticalGrid(

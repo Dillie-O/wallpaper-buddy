@@ -8,6 +8,15 @@ and small additions). The same history is shown in-app on the About screen
 
 ## [Unreleased]
 
+### Added
+- **"A note from Sean" on the About screen**, with a "Support my work" button
+  that opens ko-fi.com/dillieo (one-time or monthly). Optional; nothing in the
+  app is gated by it.
+- **Sample wallpapers.** An empty library offers "Try the sample wallpapers",
+  which imports the public domain images bundled in `app/src/main/assets/samples`
+  so a new install can try auto-fit and the smart crop right away. Sources and
+  licenses are listed in `SAMPLES.md`.
+
 ### Changed
 - **Release signing moved out of the repo.** The committed shared keystore is
   gone. Release builds now sign with a key from GitHub Actions secrets or an

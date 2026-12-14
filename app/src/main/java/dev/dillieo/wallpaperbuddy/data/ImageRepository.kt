@@ -89,10 +89,57 @@ class ImageRepository(
         displayName: String,
         sourceKey: String?,
         respectTombstones: Boolean,
+    ): ImportOutcome = importFrom(displayName, sourceKey, respectTombstones) {
+        context.contentResolver.openInputStream(uri)
+    }
+
+    /** Names of the sample wallpapers bundled in assets/samples (may be empty). */
+    fun sampleAssetNames(): List<String> =
+        runCatching { context.assets.list(SAMPLES_DIR)?.toList().orEmpty() }
+            .getOrDefault(emptyList())
+            .filter { name -> SAMPLE_EXTENSIONS.any { name.lowercase().endsWith(it) } }
+            .sorted()
+
+    /**
+     * Import the bundled sample wallpapers, so a new install has something to
+     * try the auto-fit and smart crop on. An explicit action, so a sample the
+     * user deleted earlier is allowed back in.
+     */
+    suspend fun importSamples(): ImportSummary = withContext(Dispatchers.IO) {
+        var imported = 0
+        var duplicates = 0
+        var failed = 0
+        for (name in sampleAssetNames()) {
+            val outcome = importFrom(sampleDisplayName(name), "$SAMPLE_KEY_PREFIX$name", respectTombstones = false) {
+                context.assets.open("$SAMPLES_DIR/$name")
+            }
+            when (outcome) {
+                ImportOutcome.IMPORTED -> imported++
+                ImportOutcome.DUPLICATE, ImportOutcome.TOMBSTONED -> duplicates++
+                ImportOutcome.FAILED -> failed++
+            }
+        }
+        ImportSummary(imported, duplicates, failed)
+    }
+
+    /** "great-wave_hokusai.jpg" -> "Great wave hokusai". */
+    private fun sampleDisplayName(assetName: String): String =
+        assetName.substringBeforeLast('.')
+            .replace('_', ' ')
+            .replace('-', ' ')
+            .trim()
+            .replaceFirstChar { it.uppercase() }
+
+    /** Shared import path: copy, validate, dedup, register, suggest a crop. */
+    private suspend fun importFrom(
+        displayName: String,
+        sourceKey: String?,
+        respectTombstones: Boolean,
+        open: () -> java.io.InputStream?,
     ): ImportOutcome = withContext(Dispatchers.IO) {
         val file = File(wallpaperDir, "${UUID.randomUUID()}.img")
         try {
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            open()?.use { input ->
                 file.outputStream().use { output -> input.copyTo(output) }
             } ?: return@withContext ImportOutcome.FAILED
 
@@ -242,6 +289,11 @@ class ImageRepository(
         }
 
     private companion object {
+        /** Bundled sample wallpapers live in app/src/main/assets/samples. */
+        private const val SAMPLES_DIR = "samples"
+        private const val SAMPLE_KEY_PREFIX = "sample:"
+        private val SAMPLE_EXTENSIONS = listOf(".jpg", ".jpeg", ".png", ".webp")
+
         const val TAG = "ImageRepository"
     }
 }

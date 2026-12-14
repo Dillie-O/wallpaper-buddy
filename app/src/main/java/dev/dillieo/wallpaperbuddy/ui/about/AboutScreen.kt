@@ -92,7 +92,7 @@ fun AboutScreen(onBack: () -> Unit) {
             item {
                 Text(
                     "Sample wallpapers by Brianna Parks, Robert Lukeman, Guillermo Ferla " +
-                        "and Aldebaran S on Unsplash.",
+                        "and Aldebaran on Unsplash.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

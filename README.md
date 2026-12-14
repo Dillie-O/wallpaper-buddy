@@ -8,14 +8,15 @@ tracking.
 ## Why it exists
 
 I collect wide desktop wallpapers, lots of anime art, and wanted them on my
-Lenovo Tab M9. Android's own crop just grabs the middle of the picture, which
-usually cuts off the part I liked. So I went looking for an app to fix that.
+Lenovo Tab M9. I wanted two things: to crop each one so the best part
+actually lands on screen, and to have them rotate randomly so the tablet
+shows something different through the day.
 
 What I found were "free" wallpaper apps: ads at every turn, the good stuff
-behind a paywall, no way to crop, and generally more hassle than the
-wallpapers were worth. So I built the one I wanted instead. Wallpaper Buddy
-is free, with no ads, no paywall and no tracking, and cropping is the whole
-point.
+behind a paywall, often no way to crop, and generally more hassle than the
+wallpapers were worth. None of them gave me both cropping and random
+rotation. So I built the one I wanted instead. Wallpaper Buddy is free, with no
+ads, no paywall and no tracking, and it does both.
 
 It was also just fun: another train hacking project, built on my commute a
 few stops at a time. It started as a tool for one tablet and grew into

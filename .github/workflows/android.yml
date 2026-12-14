@@ -23,6 +23,33 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Release signing key from encrypted repository secrets. Forks and pull
+      # requests from forks don't get these secrets, so their builds fall back
+      # to the debug key and nothing here fails. The keystore only ever exists
+      # on the runner's temp disk and is never echoed.
+      - name: Set up release signing
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets not set; building with the debug key."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/release.keystore"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          {
+            echo "SIGNING_KEYSTORE_PATH=$keystore"
+            echo "SIGNING_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "SIGNING_KEY_ALIAS=$KEY_ALIAS"
+            echo "SIGNING_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
@@ -45,9 +72,10 @@ jobs:
       # Rolling "latest-debug" release so the APK is a direct download link
       # (Actions artifacts are zip-wrapped, which is awkward on a tablet).
       # Scoped to main and feature branches so infra/docs branch pushes don't
-      # clobber whatever dev build is currently being tested.
+      # clobber whatever dev build is currently being tested. Only published
+      # when signed with the release key, so it installs over stable builds.
       - name: Publish rolling debug release
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feature/'))
+        if: steps.signing.outputs.signed == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feature/'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,6 +106,49 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Release signing key from encrypted repository secrets. Forks and pull
+      # requests from forks don't get these secrets, so their builds fall back
+      # to the debug key and nothing here fails. The keystore only ever exists
+      # on the runner's temp disk and is never echoed.
+      - name: Set up release signing
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets not set; building with the debug key."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/release.keystore"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          {
+            echo "SIGNING_KEYSTORE_PATH=$keystore"
+            echo "SIGNING_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "SIGNING_KEY_ALIAS=$KEY_ALIAS"
+            echo "SIGNING_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      # A stable release must never go out signed with a throwaway debug key:
+      # in the upstream repo, missing secrets fail the job loudly. Forks
+      # without their own secrets skip publishing instead.
+      - name: Require release signing
+        id: gate
+        run: |
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.repository }}" = "Dillie-O/wallpaper-buddy" ]; then
+            echo "::error::Release signing secrets are missing; refusing to publish a stable release. See README > Signing."
+            exit 1
+          else
+            echo "::warning::No release signing secrets in this fork; skipping the stable release."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Read app version
         id: version
         run: |
@@ -91,6 +162,7 @@ jobs:
 
       - name: Check whether this version is already released
         id: check
+        if: steps.gate.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -105,6 +177,8 @@ jobs:
         if: steps.check.outputs.exists == 'false'
         run: ./gradlew assembleRelease --stacktrace
 
+      # Publishes the signing certificate's SHA-256 fingerprint in the notes so
+      # anyone can check a download was signed by this repo's release key.
       - name: Publish stable release
         if: steps.check.outputs.exists == 'false'
         env:
@@ -112,6 +186,14 @@ jobs:
         run: |
           apk="wallpaper-buddy-v${{ steps.version.outputs.value }}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          cert=$("$apksigner" verify --print-certs "$apk" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          if [ -z "$cert" ]; then
+            echo "::error::Could not read the APK's signing certificate."
+            exit 1
+          fi
           gh release create "v${{ steps.version.outputs.value }}" "$apk" \
             --title "Wallpaper Buddy v${{ steps.version.outputs.value }}" \
-            --notes "Stable release build, signed and installable in place over prior builds. Commit ${{ github.sha }}."
+            --notes "Stable release build, signed and installable in place over prior builds. Commit ${{ github.sha }}.
+
+          Signing certificate SHA-256: \`$cert\`"

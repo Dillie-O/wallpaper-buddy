@@ -9,6 +9,9 @@ captures/
 .cxx/
 *.apk
 *.aab
+# Signing keys and their passwords never go in the repo.
+# Release signing comes from key.properties or environment variables;
+# see the README's "Signing" section.
 *.keystore
-# Shared signing key is intentionally committed (see app/build.gradle.kts)
-!app/wallpaper-buddy.keystore
+*.jks
+key.properties

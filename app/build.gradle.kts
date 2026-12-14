@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -17,28 +19,64 @@ android {
         versionName = "1.4.0"
     }
 
-    // Fixed shared signing key so every build — any CI run or local machine —
-    // produces installable updates over previous installs. CI runners otherwise
-    // regenerate a random debug key per run, which Android rejects as a
-    // package conflict on update. Personal-project tradeoff: the keystore is
-    // committed to this private repo; rotate it before any store distribution.
+    // Release signing comes from outside the repo, so the repo can be public
+    // without exposing the key. First match wins:
+    //   1. Environment variables (what GitHub Actions uses):
+    //      SIGNING_KEYSTORE_PATH, SIGNING_STORE_PASSWORD,
+    //      SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD
+    //   2. An untracked key.properties at the repo root with
+    //      storeFile, storePassword, keyAlias, keyPassword
+    // With neither, everything falls back to the standard Android debug key,
+    // so a fresh clone or fork builds with no setup at all.
+    val keyProps = Properties().apply {
+        val f = rootProject.file("key.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun signingValue(env: String, prop: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() }
+            ?: keyProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+
+    val releaseStorePath = signingValue("SIGNING_KEYSTORE_PATH", "storeFile")
+    val releaseStoreFile = releaseStorePath?.let { rootProject.file(it) }?.takeIf { it.exists() }
+    val hasReleaseKey = releaseStoreFile != null &&
+        signingValue("SIGNING_STORE_PASSWORD", "storePassword") != null &&
+        signingValue("SIGNING_KEY_ALIAS", "keyAlias") != null &&
+        signingValue("SIGNING_KEY_PASSWORD", "keyPassword") != null
+
+    if (releaseStorePath != null && !hasReleaseKey) {
+        logger.warn(
+            "Release signing is partly configured (keystore missing or a value is blank); " +
+                "falling back to the debug key."
+        )
+    }
+
     signingConfigs {
-        create("shared") {
-            storeFile = file("wallpaper-buddy.keystore")
-            storePassword = "wallpaper-buddy"
-            keyAlias = "wallpaperbuddy"
-            keyPassword = "wallpaper-buddy"
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = signingValue("SIGNING_STORE_PASSWORD", "storePassword")
+                keyAlias = signingValue("SIGNING_KEY_ALIAS", "keyAlias")
+                keyPassword = signingValue("SIGNING_KEY_PASSWORD", "keyPassword")
+            }
         }
+    }
+
+    // With a release key, debug builds use it too, so the rolling debug
+    // release and stable releases install in place over each other.
+    val appSigning = if (hasReleaseKey) {
+        signingConfigs.getByName("release")
+    } else {
+        signingConfigs.getByName("debug")
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("shared")
+            signingConfig = appSigning
         }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("shared")
+            signingConfig = appSigning
         }
     }
     compileOptions {

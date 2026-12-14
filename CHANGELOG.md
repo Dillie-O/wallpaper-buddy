@@ -18,6 +18,8 @@ and small additions). The same history is shown in-app on the About screen
   smart crop right away. Credits are on the About screen and in `SAMPLES.md`.
 
 ### Changed
+- **Friendlier README** for the public repo: why the app exists, what it
+  does, how to install it from GitHub Releases, and an invitation to fork it.
 - **Release signing moved out of the repo.** The committed shared keystore is
   gone. Release builds now sign with a key from GitHub Actions secrets or an
   untracked `key.properties`, and fall back to the debug key when neither is

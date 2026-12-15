@@ -12,6 +12,15 @@ data class Release(
 
 val releases = listOf(
     Release(
+        version = "1.5.0",
+        date = "2026-12-14",
+        highlights = listOf(
+            "Try the sample wallpapers: an empty library now offers four photos to show off auto-fit and the smart crop",
+            "A note from Sean on the About screen, with an optional Support my work link to Ko-fi",
+            "Builds are now signed with a new key kept out of the source code. If you installed an earlier version, uninstall it once before installing this one",
+        ),
+    ),
+    Release(
         version = "1.4.0",
         date = "2026-09-14",
         highlights = listOf(

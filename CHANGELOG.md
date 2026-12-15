@@ -8,6 +8,8 @@ and small additions). The same history is shown in-app on the About screen
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-14
+
 ### Added
 - **"A note from Sean" on the About screen**, with a "Support my work" button
   that opens ko-fi.com/dillieo (one-time or monthly). Optional; nothing in the
